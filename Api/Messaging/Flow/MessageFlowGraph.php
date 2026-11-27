@@ -237,6 +237,12 @@ final class MessageFlowGraph implements DefinedObject
             }
         }
 
+        $frameworkNodes = array_values(array_filter($this->nodes, fn (FlowNode $node): bool => ($node->attributes['framework'] ?? false) === true));
+        if ($frameworkNodes !== []) {
+            $marks[] = '    classDef framework stroke-dasharray:2 3,color:#57606a';
+            $marks[] = sprintf('    class %s framework', implode(',', array_map(fn (FlowNode $node): string => $mermaidIds[$node->id], $frameworkNodes)));
+        }
+
         return implode("\n", [...$lines, ...array_keys($edgeLines), ...$marks]) . "\n";
     }
 
@@ -308,7 +314,7 @@ final class MessageFlowGraph implements DefinedObject
             FlowEdgeKind::ROUTES_TO => 'routes',
             FlowEdgeKind::DISTRIBUTES => 'distributed',
             FlowEdgeKind::INTERCEPTED_BY => 'intercepted by',
-            FlowEdgeKind::SENDS_TO => trim(($edge->isInferred() ? 'sends (' . ($edge->attributes['via'] ?? '') . ')' : '') . (isset($edge->attributes['targetService']) ? ' to ' . $edge->attributes['targetService'] : '')),
+            FlowEdgeKind::SENDS_TO => ($edge->attributes['via'] ?? '') === 'gatherChannelName' ? 'gathers' : trim(($edge->isInferred() ? 'sends (' . ($edge->attributes['via'] ?? '') . ')' : '') . (isset($edge->attributes['targetService']) ? ' to ' . $edge->attributes['targetService'] : '')),
             default => '',
         };
         $labelPart = $label === '' ? '' : '|"' . $this->mermaidText($label) . '"|';

@@ -60,7 +60,7 @@
         "symfony/expression-language": "^6.4|^7.0|^8.0"
     },
     "suggest": {
-        "symfony/console": "Allows using SymfonyConsoleWriter for styled console command output"
+        "symfony/console": "Allows running console commands as a console application with ConfiguredMessagingSystem::console() and using SymfonyConsoleWriter for styled console command output"
     },
     "scripts": {
         "tests:phpstan": "vendor/bin/phpstan",
@@ -90,7 +90,7 @@
                 "description": "Allows to use Enterprise features of Ecotone. For more information please write to support@simplycodedsoftware.com"
             }
         },
-        "release-time": "2026-11-20 20:23:47"
+        "release-time": "2026-11-27 21:17:12"
     },
     "config": {
         "sort-packages": true

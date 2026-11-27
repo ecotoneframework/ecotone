@@ -17,8 +17,9 @@ final class ConsumerCoroutines
 {
     /**
      * @param string[] $streamsConsumed
+     * @param list<array{reason: string, wayToHandleMoreAtOnce: string}> $handlersHandlingOneMessageAtATime
      */
-    public static function refuseEndpointWhoseMessagesCannotBeHandledAtOnce(string $endpointId, int $coroutines, bool $drainsAQueue, array $streamsConsumed): void
+    public static function refuseEndpointWhoseMessagesCannotBeHandledAtOnce(string $endpointId, int $coroutines, bool $drainsAQueue, array $streamsConsumed, array $handlersHandlingOneMessageAtATime): void
     {
         if ($coroutines < 1) {
             throw ConfigurationException::create(
@@ -29,6 +30,7 @@ final class ConsumerCoroutines
         if ($coroutines === 1) {
             return;
         }
+        self::refuseHandlersHandlingOneMessageAtATime(endpointId: $endpointId, coroutines: $coroutines, handlersHandlingOneMessageAtATime: $handlersHandlingOneMessageAtATime);
         if (! $drainsAQueue) {
             throw ConfigurationException::create(
                 "Endpoint `{$endpointId}` is set to run on {$coroutines} coroutines, but it runs on a schedule instead of consuming a channel, so every coroutine would run each scheduled execution again. "
@@ -53,12 +55,27 @@ final class ConsumerCoroutines
     }
 
     /**
+     * @param list<array{reason: string, wayToHandleMoreAtOnce: string}> $handlersHandlingOneMessageAtATime
+     */
+    private static function refuseHandlersHandlingOneMessageAtATime(string $endpointId, int $coroutines, array $handlersHandlingOneMessageAtATime): void
+    {
+        foreach ($handlersHandlingOneMessageAtATime as $handler) {
+            throw ConfigurationException::create(
+                "Consumer `{$endpointId}` is set to consume on {$coroutines} coroutines, but {$handler['reason']} "
+                . 'Leave out the `coroutines` option of ecotone:run, ExecutionPollingMetadata::withCoroutines() and PollingMetadata::withCoroutines() for this consumer. '
+                . "To handle more messages at once, {$handler['wayToHandleMoreAtOnce']}"
+            );
+        }
+    }
+
+    /**
      * @param string[] $streamsConsumed
+     * @param list<array{reason: string, wayToHandleMoreAtOnce: string}> $handlersHandlingOneMessageAtATime
      * @param Closure(): ConsumerLifecycle $createConsumer
      */
-    public static function consume(string $endpointId, int $coroutines, bool $drainsAQueue, array $streamsConsumed, Closure $createConsumer): void
+    public static function consume(string $endpointId, int $coroutines, bool $drainsAQueue, array $streamsConsumed, array $handlersHandlingOneMessageAtATime, Closure $createConsumer): void
     {
-        self::refuseEndpointWhoseMessagesCannotBeHandledAtOnce($endpointId, $coroutines, $drainsAQueue, $streamsConsumed);
+        self::refuseEndpointWhoseMessagesCannotBeHandledAtOnce(endpointId: $endpointId, coroutines: $coroutines, drainsAQueue: $drainsAQueue, streamsConsumed: $streamsConsumed, handlersHandlingOneMessageAtATime: $handlersHandlingOneMessageAtATime);
 
         $runtime = self::coroutineRuntime();
         if ($runtime === null) {

@@ -42,6 +42,7 @@ use Ecotone\Messaging\Handler\Gathering\GatheredHandlerEndpoints;
 use Ecotone\Messaging\Handler\Gathering\GatheringConsoleCommands;
 use Ecotone\Messaging\Handler\Gathering\GatheringPartCompletion;
 use Ecotone\Messaging\Handler\Gathering\GatheringTimeouts;
+use Ecotone\Messaging\Handler\Gathering\HandlersRecordingIntoOneGroup;
 use Ecotone\Messaging\Handler\Gathering\InMemoryGatheredGroupStore;
 use Ecotone\Messaging\Handler\Gathering\NullPartCompletion;
 use Ecotone\Messaging\Handler\Gathering\PartCompletion;
@@ -138,15 +139,43 @@ final class GatheringModule extends NoExternalConfigurationModule
 
     public function prepare(Configuration $messagingConfiguration, array $extensionObjects, ModuleReferenceSearchService $moduleReferenceSearchService, InterfaceToCallRegistry $interfaceToCallRegistry): void
     {
+        $this->refuseInvalidSplitHandlers($interfaceToCallRegistry);
         $this->assertLicence($messagingConfiguration);
         $this->validateWiring($interfaceToCallRegistry);
         $this->validateTimeouts($extensionObjects, $interfaceToCallRegistry);
         $this->refuseStaticallyUngatheredSplitters();
+        $this->registerConsumersHandlingOneMessageAtATime(configuration: $messagingConfiguration, extensionObjects: $extensionObjects, interfaceToCallRegistry: $interfaceToCallRegistry);
         $this->registerPartCompletion($messagingConfiguration);
         $this->registerStore(messagingConfiguration: $messagingConfiguration, extensionObjects: $extensionObjects, interfaceToCallRegistry: $interfaceToCallRegistry);
         $this->refuseUnregisteredProjectionRunChannels(messagingConfiguration: $messagingConfiguration, extensionObjects: $extensionObjects);
         $this->registerProjectionRunCompletions($messagingConfiguration);
         $this->registerPulse(configuration: $messagingConfiguration, extensionObjects: $extensionObjects, interfaceToCallRegistry: $interfaceToCallRegistry);
+    }
+
+    private function registerConsumersHandlingOneMessageAtATime(Configuration $configuration, array $extensionObjects, InterfaceToCallRegistry $interfaceToCallRegistry): void
+    {
+        $channelsOfEndpoints = [];
+        foreach (ExtensionObjectResolver::resolve(AsynchronousModule::class, $extensionObjects) as $module) {
+            $channelsOfEndpoints = array_merge($channelsOfEndpoints, $module->resolveChannels($extensionObjects));
+        }
+        foreach (HandlersRecordingIntoOneGroup::LOST_WHEN_HANDLED_AT_ONCE as $attributeClass => [$attribute, $lostWhenHandledAtOnce, $handlersToKeepElsewhere]) {
+            foreach ($this->annotationFinder->findAnnotatedMethods($attributeClass) as $registration) {
+                foreach ($interfaceToCallRegistry->getFor($registration->getClassName(), $registration->getMethodName())->getMethodAnnotations() as $handler) {
+                    if (! $handler instanceof InternalHandler && ! $handler instanceof CommandHandler && ! $handler instanceof EventHandler) {
+                        continue;
+                    }
+                    $channels = $channelsOfEndpoints[$handler->getEndpointId()] ?? [];
+                    if ($channels === []) {
+                        continue;
+                    }
+                    $configuration->registerHandlerHandlingOneMessageAtATime(
+                        consumerEndpointId: end($channels),
+                        reason: "it handles the messages of #[{$attribute}] handler `{$registration->getClassName()}::{$registration->getMethodName()}` (endpoint `{$handler->getEndpointId()}`): {$lostWhenHandledAtOnce}",
+                        wayToHandleMoreAtOnce: "{$handlersToKeepElsewhere} and consume that channel on coroutines.",
+                    );
+                }
+            }
+        }
     }
 
     private function assertLicence(Configuration $messagingConfiguration): void
@@ -161,7 +190,7 @@ final class GatheringModule extends NoExternalConfigurationModule
     {
         foreach ($this->annotationFinder->findAnnotatedMethods(Splitter::class) as $registration) {
             $splitter = $registration->getAnnotationForMethod();
-            if ($splitter->gatherChannelName !== '' && $splitter->isEndpointIdGenerated()) {
+            if ($splitter->gatherChannelName !== '' && $splitter->isEndpointIdGenerated() && ! SplitterModule::isStacked($registration)) {
                 $channel = $splitter->getInputChannelName();
                 throw ConfigurationException::create("Splitter '{$channel}' names gather channel '{$splitter->gatherChannelName}' but has no explicit endpointId. Gathering needs a stable splitter identity across retries and restarts. Add endpointId: '{$channel}.split' to #[Splitter], or remove gatherChannelName.");
             }
@@ -233,10 +262,10 @@ final class GatheringModule extends NoExternalConfigurationModule
                 throw ConfigurationException::create("{$kind} handler {$handlerDescription} {$hasTimeout} but asynchronous channel '{$channelName}' cannot hold delayed messages. Use a channel builder implementing DelayedMessageChannelBuilder with delay support, enable delays on this channel, or remove {$setting} from #[{$kind}].");
             }
             $maximumDelay = $builder->maximumDelay();
-            if ($maximumDelay !== null && $timeout->toMilliseconds() > $maximumDelay->toMilliseconds()) {
+            if ($maximumDelay !== null && $timeout->inMilliseconds() > $maximumDelay->inMilliseconds()) {
                 $handlerChannel = $handler instanceof EventHandler ? $handler->listenTo : $handler->getInputChannelName();
-                $timeoutMilliseconds = $timeout->toMilliseconds();
-                $maximumMilliseconds = $maximumDelay->toMilliseconds();
+                $timeoutMilliseconds = $timeout->inMilliseconds();
+                $maximumMilliseconds = $maximumDelay->inMilliseconds();
                 throw ConfigurationException::create("{$kind} handler {$handlerDescription} {$setting} of {$timeoutMilliseconds} milliseconds exceeds asynchronous channel '{$channelName}' maximum delay of {$maximumMilliseconds} milliseconds. Reduce {$setting} in #[{$kind}], use a channel with a longer maximum delay, or remove {$setting}.");
             }
         }
@@ -260,7 +289,7 @@ final class GatheringModule extends NoExternalConfigurationModule
                 $interface = $interfaceToCallRegistry->getFor($registration->getClassName(), $registration->getMethodName())->getMethodAnnotations();
                 foreach ($interface as $annotation) {
                     if ($annotation instanceof InternalHandler || $annotation instanceof CommandHandler) {
-                        $timeouts[$annotation->getInputChannelName()] = $gathered->timeout?->toMilliseconds();
+                        $timeouts[$annotation->getInputChannelName()] = $gathered->timeout?->inMilliseconds();
                     }
                 }
             }
@@ -285,7 +314,7 @@ final class GatheringModule extends NoExternalConfigurationModule
             }
             $messagingConfiguration->registerServiceDefinition(InMemoryGatheredGroupStore::class, new Definition(InMemoryGatheredGroupStore::class, [new Reference(EcotoneClockInterface::class), new Reference(MessageBuilder::class)]));
             $messagingConfiguration->registerServiceDefinition(GatheredGroupStore::class, new Reference($store->serviceReference));
-            $messagingConfiguration->registerServiceDefinition(GatheredGroups::class, new Definition(GatheredGroupOperations::class, [new Reference(GatheredGroupStore::class), new Reference(EcotoneClockInterface::class), $configuration->retention->toMilliseconds(), new Reference(ChannelResolver::class), new Reference(MessageBuilder::class), $this->gatheredEndpointIds, array_values(array_unique($this->collectedEndpointIds))]));
+            $messagingConfiguration->registerServiceDefinition(GatheredGroups::class, new Definition(GatheredGroupOperations::class, [new Reference(GatheredGroupStore::class), new Reference(EcotoneClockInterface::class), $configuration->retention->inMilliseconds(), new Reference(ChannelResolver::class), new Reference(MessageBuilder::class), $this->gatheredEndpointIds, array_values(array_unique($this->collectedEndpointIds))]));
             $messagingConfiguration
                 ->registerMessageHandler(MessageProcessorActivatorBuilder::createForMethod(GatheredGroups::class, 'cleanupClosedGroups')->withInputChannelName('ecotone.gathering.cleanup'))
                 ->registerConsoleCommand(ConsoleCommandConfiguration::create(channelName: 'ecotone.gathering.cleanup', name: 'ecotone:gathering:cleanup', parameterNames: [], description: 'Removes closed gathering groups after their retention period'));
@@ -342,7 +371,13 @@ final class GatheringModule extends NoExternalConfigurationModule
                         ->withEndpointId($run->endpointId())
                         ->withInputChannelName($run->gatherChannelName())
                 )
-                ->registerAsynchronousEndpoint($run->batchCompletionChannelName, $run->endpointId());
+                ->registerAsynchronousEndpoint($run->batchCompletionChannelName, $run->endpointId())
+                ->registerHandlerHandlingOneMessageAtATime(
+                    consumerEndpointId: $run->batchCompletionChannelName,
+                    reason: "it handles the batch reports of the {$run->operation} of projection `{$run->projectionName}` (endpoint `{$run->endpointId()}`): batches finishing together would be recorded in their run at the same time, all but one would lose the run's optimistic write on every attempt until the instant retries run out, and a run missing those batches never completes.",
+                    wayToHandleMoreAtOnce: ($run->batchCompletionChannelName === $run->asyncChannelName ? "name a channel of their own for the batch reports as batchCompletionChannelName of {$run->attributeName()}, consume that channel one message at a time, and " : '')
+                        . "consume `{$run->asyncChannelName}`, which the batches are executed on, on coroutines.",
+                );
         }
     }
 
@@ -393,6 +428,15 @@ final class GatheringModule extends NoExternalConfigurationModule
         }
     }
 
+    private function refuseInvalidSplitHandlers(InterfaceToCallRegistry $registry): void
+    {
+        foreach ($this->annotationFinder->findAnnotatedMethods(Splitter::class) as $registration) {
+            if (SplitterModule::isStacked($registration)) {
+                SplitterModule::validate($registration, $registry);
+            }
+        }
+    }
+
     private function refuseStaticallyUngatheredSplitters(): void
     {
         if ($this->gatherChannelNames === []) {
@@ -400,12 +444,21 @@ final class GatheringModule extends NoExternalConfigurationModule
         }
         $outputs = [];
         $splitters = [];
-        foreach ([Splitter::class, InternalHandler::class, CommandHandler::class, Transformer::class] as $attribute) {
+        foreach ([Splitter::class, InternalHandler::class, CommandHandler::class, EventHandler::class, Transformer::class] as $attribute) {
             foreach ($this->annotationFinder->findAnnotatedMethods($attribute) as $registration) {
                 $endpoint = $registration->getAnnotationForMethod();
-                $outputs[$endpoint->getInputChannelName()][] = $endpoint->getOutputChannelName();
+                if ($endpoint instanceof Splitter && SplitterModule::isStacked($registration)) {
+                    continue;
+                }
+                $input = $endpoint instanceof EventHandler ? $endpoint->listenTo : $endpoint->getInputChannelName();
+                $outputs[$input][] = $endpoint->getOutputChannelName();
                 if ($endpoint instanceof Splitter) {
-                    $splitters[$endpoint->getInputChannelName()][] = $endpoint;
+                    $splitters[$input][] = [$endpoint, $endpoint->getEndpointId()];
+                } elseif ($registration->hasMethodAnnotation(Splitter::class)) {
+                    $splitters[$input][] = [
+                        $registration->getMethodAnnotationsWithType(Splitter::class)[0],
+                        $registration->getClassName() . '::' . $registration->getMethodName(),
+                    ];
                 }
             }
         }
@@ -414,7 +467,12 @@ final class GatheringModule extends NoExternalConfigurationModule
             if ($splitter->gatherChannelName === '') {
                 continue;
             }
-            $pending = [$splitter->getOutputChannelName()];
+            $pending = SplitterModule::isStacked($registration)
+                ? array_map(static fn ($handler) => $handler->getOutputChannelName(), array_filter(
+                    $registration->getMethodAnnotations(),
+                    static fn ($handler) => $handler instanceof CommandHandler || $handler instanceof EventHandler || $handler instanceof InternalHandler,
+                ))
+                : [$splitter->getOutputChannelName()];
             $visited = [];
             while ($pending !== []) {
                 $channel = array_pop($pending);
@@ -422,9 +480,9 @@ final class GatheringModule extends NoExternalConfigurationModule
                     continue;
                 }
                 $visited[$channel] = true;
-                foreach ($splitters[$channel] ?? [] as $nestedSplitter) {
+                foreach ($splitters[$channel] ?? [] as [$nestedSplitter, $name]) {
                     if ($nestedSplitter->gatherChannelName === '') {
-                        throw UngatheredSplitterProcessor::refusal($nestedSplitter->getEndpointId());
+                        throw UngatheredSplitterProcessor::refusal($name);
                     }
                 }
                 $pending = [...$pending, ...($outputs[$channel] ?? [])];

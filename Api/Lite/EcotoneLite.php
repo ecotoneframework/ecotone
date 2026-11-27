@@ -13,6 +13,7 @@ use Ecotone\Api\ExtensionObject\TestConfiguration;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Api\Messaging\ConfiguredMessagingSystem;
 use Ecotone\Lite\InMemoryPSRContainer;
+use Ecotone\Lite\Test\Configuration\FlowTestingBootstrap;
 use Ecotone\Lite\Test\Configuration\InMemoryRepositoryBuilder;
 use Ecotone\Lite\Test\ConfiguredMessagingSystemWithTestSupport;
 use Ecotone\Lite\Test\DatabaseTablesSetUp;
@@ -174,7 +175,7 @@ final class EcotoneLite
             $bootstrapConfiguration->cacheDirectoryPath,
             self::shouldUseAutomaticCache($useCachedVersion, $pathToRootCatalog),
             configurationVariables: $configurationVariables,
-            classesToResolve: $classesToResolve,
+            classesToResolve: self::withClassesOfProvidedServices($classesToResolve, $containerOrAvailableServices),
             enableTesting: $enableTesting,
             providedServiceIds: $enableTesting ? self::providedServiceIds($containerOrAvailableServices) : [],
         );
@@ -265,7 +266,8 @@ final class EcotoneLite
         $testConfiguration = self::withInitialTime($testConfiguration ?? TestConfiguration::createWithDefaults(), $initialTime);
 
         $bootstrapConfiguration = $bootstrapConfiguration
-            ->addExtensionObject($testConfiguration);
+            ->addExtensionObject($testConfiguration)
+            ->addExtensionObject(new FlowTestingBootstrap());
 
         if ($addInMemoryStateStoredRepository) {
             $bootstrapConfiguration = $bootstrapConfiguration
@@ -287,6 +289,26 @@ final class EcotoneLite
                 fn (string $moduleClassName): bool => class_exists($moduleClassName),
             ) !== [],
         ));
+    }
+
+    /**
+     * @param string[] $classesToResolve
+     * @param ContainerInterface|object[] $containerOrAvailableServices
+     * @return string[]
+     */
+    private static function withClassesOfProvidedServices(array $classesToResolve, ContainerInterface|array $containerOrAvailableServices): array
+    {
+        if ($containerOrAvailableServices instanceof ContainerInterface) {
+            return $classesToResolve;
+        }
+
+        foreach ($containerOrAvailableServices as $referenceName => $service) {
+            if (is_object($service) && (is_int($referenceName) || $referenceName === get_class($service))) {
+                $classesToResolve[] = get_class($service);
+            }
+        }
+
+        return array_values(array_unique($classesToResolve));
     }
 
     /**

@@ -23,7 +23,7 @@ use Ecotone\Api\Messaging\Message;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Scheduling\DatePoint;
 use Ecotone\Api\Scheduling\Duration;
-use Ecotone\Api\Scheduling\TimeSpan;
+use Ecotone\Api\Tracing\ExecutionRecording;
 use Ecotone\Lite\Test\DatabaseTablesSetUp;
 use Ecotone\Messaging\Gateway\MessagingEntrypointService;
 use Ecotone\Messaging\Handler\Type;
@@ -36,6 +36,7 @@ use Ecotone\Modelling\Config\AggregateModule;
 use Ecotone\Modelling\Config\MessageBusChannel;
 use Ecotone\Projecting\ProjectionOperations;
 use Ecotone\Test\StaticPsrClock;
+use Ecotone\Tracing\Execution\ExecutionRecordingReader;
 use InvalidArgumentException;
 
 use function sprintf;
@@ -215,9 +216,8 @@ final class FlowTestSupport
         return $this;
     }
 
-    public function advanceTimeBy(TimeSpan|Duration $span): self
+    public function advanceTimeBy(Duration $duration): self
     {
-        $duration = $span instanceof TimeSpan ? $span->toDuration() : $span;
         $psrClock = $this->getStaticPsrClockFromContainer();
         $psrClock->setCurrentTime(
             DateTimeImmutable::createFromInterface($psrClock->now())->modify("+{$duration->inMicroseconds()} microseconds")
@@ -528,6 +528,11 @@ final class FlowTestSupport
         return $this;
     }
 
+    public function console(): int
+    {
+        return $this->configuredMessagingSystem->console();
+    }
+
     public function getServiceFromContainer(string $serviceName): object
     {
         return $this->configuredMessagingSystem->getServiceFromContainer($serviceName);
@@ -546,6 +551,11 @@ final class FlowTestSupport
     public function getInMemoryConsoleWriter(): InMemoryConsoleWriter
     {
         return $this->configuredMessagingSystem->getServiceFromContainer(InMemoryConsoleWriter::class);
+    }
+
+    public function popExecutionRecording(): ExecutionRecording
+    {
+        return $this->configuredMessagingSystem->getServiceFromContainer(ExecutionRecordingReader::class)->pop();
     }
 
     public function getMessageFlowGraph(): MessageFlowGraph

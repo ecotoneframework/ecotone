@@ -6,13 +6,16 @@ namespace Test\Ecotone\Messaging\Execution;
 
 use Ecotone\Api\Attribute\Asynchronous;
 use Ecotone\Api\Attribute\CommandHandler;
+use Ecotone\Api\Attribute\Headers;
 use Ecotone\Api\Attribute\QueryHandler;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\InstantRetryConfiguration;
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
+use Ecotone\Api\Gateway\CommandBus;
 use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
+use Ecotone\Api\Messaging\MessageHeaders;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
@@ -73,6 +76,52 @@ final class ConsumerCoroutinesTest extends TestCase
 
         $this->assertSame(6, $ecotone->sendQueryWithRouting('shipment.shipped'));
         $this->assertSame(3, $ecotone->sendQueryWithRouting('shipment.mostShippedAtOnce'));
+    }
+
+    public function test_messages_handled_at_once_by_a_consumer_run_from_the_console_each_keep_their_own_correlation_id_and_pass_it_to_what_they_send(): void
+    {
+        $orders = new class () {
+            public array $handled = [];
+            public array $followedUp = [];
+            public int $placedAtOnce = 0;
+            public int $mostPlacedAtOnce = 0;
+
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'order.placing')]
+            public function place(string $orderId, #[Headers] array $headers, CommandBus $commandBus): void
+            {
+                $this->placedAtOnce++;
+                $this->mostPlacedAtOnce = max($this->mostPlacedAtOnce, $this->placedAtOnce);
+                usleep(50_000);
+                $this->placedAtOnce--;
+                $this->handled[$orderId] = ['correlationId' => $headers[MessageHeaders::MESSAGE_CORRELATION_ID], 'parentId' => $headers[MessageHeaders::PARENT_MESSAGE_ID] ?? null];
+                $commandBus->sendWithRouting('order.followUp', $orderId);
+            }
+
+            #[CommandHandler('order.followUp')]
+            public function followUp(string $orderId, #[Headers] array $headers): void
+            {
+                $this->followedUp[$orderId] = $headers[MessageHeaders::MESSAGE_CORRELATION_ID];
+            }
+        };
+        $ecotone = EcotoneLite::bootstrapFlowTesting(
+            classesToResolve: [$orders::class],
+            containerOrAvailableServices: [$orders],
+            extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
+            enabledModules: [],
+        );
+        $correlationIds = ['1' => 'c0ffee00-0000-4000-8000-000000000001', '2' => 'c0ffee00-0000-4000-8000-000000000002', '3' => 'c0ffee00-0000-4000-8000-000000000003', '4' => 'c0ffee00-0000-4000-8000-000000000004'];
+        foreach ($correlationIds as $orderId => $correlationId) {
+            $ecotone->sendCommandWithRouting('order.place', (string) $orderId, metadata: [MessageHeaders::MESSAGE_CORRELATION_ID => $correlationId]);
+        }
+
+        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'orders', 'coroutines' => 4, 'finishWhenNoMessages' => true]);
+
+        ksort($orders->handled);
+        ksort($orders->followedUp);
+        $this->assertSame(4, $orders->mostPlacedAtOnce);
+        $this->assertSame(array_map(static fn (string $correlationId): array => ['correlationId' => $correlationId, 'parentId' => null], $correlationIds), $orders->handled);
+        $this->assertSame($correlationIds, $orders->followedUp);
     }
 
     public function test_consumer_started_inside_a_coroutine_consumes_on_coroutines_of_its_own(): void

@@ -39,6 +39,7 @@ final class MessageHeaders
      * List of channels comma separated, where to is next endpoint
      */
     public const ROUTING_SLIP = 'routingSlip';
+    public const ORCHESTRATOR_SLIP_STEPS = 'ecotone_orchestrator_slip_steps';
     public const REPLY_CHANNEL = 'ecotone_messaging_reply_channel';
     public const ERROR_CHANNEL = 'errorChannel';
     public const SEQUENCE_NUMBER = 'sequenceNumber';
@@ -67,6 +68,11 @@ final class MessageHeaders
     public const CONSUMER_POLLING_METADATA = 'ecotone_messaging_consumer_polling_metadata';
     public const REPLY_CONTENT_TYPE = 'ecotone_messaging_reply_content_type';
     public const REVISION = 'revision';
+    public const DEAD_LETTER_PARTITION_RELEASE = 'ecotone_dbal_deadletter_partition_release';
+    public const DEAD_LETTER_PARTITION_ORDER_IGNORED = 'ecotone_dbal_deadletter_partition_order_ignored';
+    public const DEAD_LETTER_PARTITION_TRACKING_NAME = 'ecotone_dbal_deadletter_partition_tracking_name';
+    public const DEAD_LETTER_PARTITION_KEY = 'ecotone_dbal_deadletter_partition_key';
+    public const DEAD_LETTER_PARTITION_POSITION = 'ecotone_dbal_deadletter_partition_position';
 
     public const TRACING_ID = 'tracingId';
     public const TRACEPARENT = 'traceparent';

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ecotone\Messaging\Handler\Processor\MethodInvoker;
 
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Support\InvalidArgumentException;
 use Ecotone\Messaging\Support\MessageBuilder;
 
@@ -48,8 +49,14 @@ class OrchestratorResultMessageConverter implements ResultToMessageConverter
             }
         }
 
-        return $this->messageBuilder->fromMessage($requestMessage)
+        $message = $this->messageBuilder->fromMessage($requestMessage);
+        $stepsStillToRun = $message->getRoutingSlip();
+        $steps = $requestMessage->getHeaders()->containsKey(MessageHeaders::ORCHESTRATOR_SLIP_STEPS) ? explode(',', (string) $requestMessage->getHeaders()->get(MessageHeaders::ORCHESTRATOR_SLIP_STEPS)) : [];
+        $stepsDone = array_slice($steps, 0, max(0, count($steps) - count($stepsStillToRun)));
+
+        return $message
             ->prependRoutingSlip($result)
+            ->setHeader(MessageHeaders::ORCHESTRATOR_SLIP_STEPS, implode(',', [...$stepsDone, ...$result, ...$stepsStillToRun]))
             ->build();
     }
 }

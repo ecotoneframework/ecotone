@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Test\Ecotone\Modelling\Unit;
 
+use Ecotone\Api\Attribute\Asynchronous;
+use Ecotone\Api\Attribute\CommandHandler;
+use Ecotone\Api\Attribute\Headers;
+use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
 use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Messaging\MessageHeaders;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\Uid\Uuid;
 use Test\Ecotone\Modelling\Fixture\MetadataPropagating\FakeLoggingGateway;
 use Test\Ecotone\Modelling\Fixture\MetadataPropagating\FakeLoggingService;
@@ -142,5 +147,78 @@ final class HeaderPropagationTest extends TestCase
         $headers = $ecotoneTestSupport->popRecordedEventHeaders()[0];
 
         $this->assertSame('123', $headers->get('token'));
+    }
+
+    public function test_a_message_handled_by_a_consumer_started_from_the_console_keeps_its_own_correlation_id(): void
+    {
+        $orders = new class () {
+            public array $handled = [];
+
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'order.placing')]
+            public function place(string $orderId, #[Headers] array $headers): void
+            {
+                $this->handled[] = ['correlationId' => $headers[MessageHeaders::MESSAGE_CORRELATION_ID], 'parentId' => $headers[MessageHeaders::PARENT_MESSAGE_ID] ?? null];
+            }
+        };
+        $ecotone = EcotoneLite::bootstrapFlowTesting(
+            classesToResolve: [$orders::class],
+            containerOrAvailableServices: [$orders],
+            extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
+            enabledModules: [],
+        );
+        $ecotone->sendCommandWithRouting('order.place', '1', metadata: [MessageHeaders::MESSAGE_CORRELATION_ID => 'c0ffee00-0000-4000-8000-00000000000a']);
+        $ecotone->sendCommandWithRouting('order.place', '2', metadata: [MessageHeaders::MESSAGE_CORRELATION_ID => 'c0ffee00-0000-4000-8000-00000000000b']);
+
+        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'orders', 'finishWhenNoMessages' => true]);
+
+        $this->assertSame([
+            ['correlationId' => 'c0ffee00-0000-4000-8000-00000000000a', 'parentId' => null],
+            ['correlationId' => 'c0ffee00-0000-4000-8000-00000000000b', 'parentId' => null],
+        ], $orders->handled);
+    }
+
+    public function test_a_message_redelivered_to_a_consumer_started_from_the_console_after_its_handler_failed_keeps_its_own_correlation_id(): void
+    {
+        $orders = new class () {
+            public array $handled = [];
+            public array $failed = [];
+
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'order.placing')]
+            public function place(string $orderId, #[Headers] array $headers): void
+            {
+                if ($orderId === '1' && $this->failed === []) {
+                    $this->failed[] = $headers[MessageHeaders::MESSAGE_CORRELATION_ID];
+
+                    throw new RuntimeException('order 1 failed');
+                }
+                $this->handled[$orderId] = ['correlationId' => $headers[MessageHeaders::MESSAGE_CORRELATION_ID], 'parentId' => $headers[MessageHeaders::PARENT_MESSAGE_ID] ?? null];
+            }
+        };
+        $ecotone = EcotoneLite::bootstrapFlowTesting(
+            classesToResolve: [$orders::class],
+            containerOrAvailableServices: [$orders],
+            extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
+            enabledModules: [],
+        );
+        $ecotone->sendCommandWithRouting('order.place', '1', metadata: [MessageHeaders::MESSAGE_CORRELATION_ID => 'c0ffee00-0000-4000-8000-00000000000a']);
+        $ecotone->sendCommandWithRouting('order.place', '2', metadata: [MessageHeaders::MESSAGE_CORRELATION_ID => 'c0ffee00-0000-4000-8000-00000000000b']);
+
+        try {
+            $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'orders', 'finishWhenNoMessages' => true]);
+        } catch (RuntimeException) {
+        }
+        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'orders', 'finishWhenNoMessages' => true]);
+
+        ksort($orders->handled);
+        $this->assertSame(['c0ffee00-0000-4000-8000-00000000000a'], $orders->failed);
+        $this->assertSame(
+            [
+                '1' => ['correlationId' => 'c0ffee00-0000-4000-8000-00000000000a', 'parentId' => null],
+                '2' => ['correlationId' => 'c0ffee00-0000-4000-8000-00000000000b', 'parentId' => null],
+            ],
+            $orders->handled,
+        );
     }
 }

@@ -11,10 +11,10 @@ namespace Ecotone\Api\Gateway;
  */
 interface GatheredGroups
 {
-    /** @return list<array{groupId: string, endpointId: string, groupKey: ?string, state: string, expectedSize: ?int, recorded: int, missingPartNumbers: list<int>, latePartCount: int, openedAt: int, deadline: ?int, closedAt: ?int, releaseReason: ?string}> */
+    /** @return list<array{groupId: string, endpointId: string, groupKey: ?string, state: string, expectedSize: ?int, recorded: int, missingPartNumbers: list<int>, latePartCount: int, openedAt: int, deadline: ?int, closedAt: ?int, releaseReason: ?string, correlationId: ?string}> */
     public function listOpenGroups(string $endpointId): array;
 
-    /** @return list<array{groupId: string, endpointId: string, groupKey: ?string, state: string, expectedSize: ?int, recorded: int, missingPartNumbers: list<int>, latePartCount: int, openedAt: int, deadline: ?int, closedAt: ?int, releaseReason: ?string}> */
+    /** @return list<array{groupId: string, endpointId: string, groupKey: ?string, state: string, expectedSize: ?int, recorded: int, missingPartNumbers: list<int>, latePartCount: int, openedAt: int, deadline: ?int, closedAt: ?int, releaseReason: ?string, correlationId: ?string}> */
     public function listClosedGroups(string $endpointId): array;
 
     public function requestRelease(string $groupId): void;

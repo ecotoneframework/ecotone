@@ -244,7 +244,7 @@
             {"depth":16,"label":"router HeaderRouter::route","hints":[{"key":"returns","value":"array","shownInLines":false}]},
             {"depth":16,"label":"route to rebuild","hints":[{"key":"chosen by","value":"header ecotone.messaging.entrypoint","shownInLines":true}]},
             {"depth":16,"label":"send rebuild"},
-            {"depth":17,"label":"before send TraceOfSenderChannelInterceptor::preSend","hints":[{"key":"headers added","value":"traceparent","shownInLines":false}]},
+            {"depth":17,"label":"before send TraceOfSenderChannelInterceptor::preSend","hints":[{"key":"headers added","value":"traceparent, tracestate","shownInLines":false}]},
             {"depth":18,"label":"before send CoroutineMessageChannelHoldingInterceptor::preSend","hints":[{"key":"stopped","value":"no message passed on","shownInLines":true}]},
             {"depth":9,"label":"no hand-over","hints":[{"key":"outcome","value":"nothing returned by ProjectingManager::prepareRebuild","shownInLines":true}]},
             {"depth":5,"label":"send rebuild","hints":[{"key":"taken by","value":"process 2, on a coroutine of the sending process","shownInLines":true}]},

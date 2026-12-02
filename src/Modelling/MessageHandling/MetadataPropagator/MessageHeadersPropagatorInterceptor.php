@@ -115,6 +115,20 @@ class MessageHeadersPropagatorInterceptor
         return $this->propagatedHeaders()->isPollingConsumer;
     }
 
+    public function handleConsumedMessage(Closure $handle): void
+    {
+        $propagated = $this->propagatedHeaders();
+        $lastCoroutineStartedBeforeTheOuterMessage = $propagated->lastCoroutineStartedBeforeTheHandledMessage;
+        $propagated->headersOfHandledMessages[] = [];
+        $propagated->lastCoroutineStartedBeforeTheHandledMessage = ExecutionScope::lastStartedCoroutineId();
+        try {
+            $handle();
+        } finally {
+            array_pop($propagated->headersOfHandledMessages);
+            $propagated->lastCoroutineStartedBeforeTheHandledMessage = $lastCoroutineStartedBeforeTheOuterMessage;
+        }
+    }
+
     private function propagatedHeaders(): PropagatedHeaders
     {
         return ExecutionScope::stateOf($this, static fn () => new PropagatedHeaders());

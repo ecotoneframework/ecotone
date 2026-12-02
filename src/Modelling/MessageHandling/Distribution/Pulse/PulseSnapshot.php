@@ -50,7 +50,7 @@ final class PulseSnapshot
 
     /**
      * @param array<array{referenceName: string, commandMapping: array<string, string>, eventSubscriptions: array<array{channel: string, subscriptionKeys: string[], excludePublishingServices: string[], includePublishingServices: string[]}>, asynchronousChannel: string|null}> $serviceMaps
-     * @param list<array{name: string, kind: string, probeGroup: string|null, destination: string|null, tenantScoped: bool}> $channels
+     * @param list<array{name: string, kind: string, transport: string|null, probeGroup: string|null, destination: string|null, tenantScoped: bool}> $channels
      * @param array<string, PulseChannelProbe> $probes
      * @param array<string, PulseSnapshotSection> $tenantIndependentSections
      * @param array<string, PulseSnapshotSection> $tenantScopedSections
@@ -327,6 +327,7 @@ final class PulseSnapshot
             fn (array $channel): array => [
                 'name' => $channel['name'],
                 'kind' => $channel['kind'],
+                'transport' => $channel['transport'],
                 'consumerToRun' => in_array($channel['name'], $consumers, true) ? $channel['name'] : null,
                 'handlers' => $handlersByChannel[$channel['name']] ?? [],
                 ...($depths[$channel['name']] ?? PulseChannelDepth::unmeasured())->toArray(),

@@ -106,7 +106,7 @@
             {"depth":8,"label":"before send OutboundSerializationChannelInterceptor::preSend"},
             {"depth":9,"label":"before send MessageCollectorChannelInterceptor::preSend"},
             {"depth":10,"label":"before send InMemoryQueueAcknowledgeInterceptor::preSend","hints":[{"key":"headers added","value":"ecotone_messaging_consumer_acknowledge_header, ecotone_in_memory_queue_consumer_acknowledge","shownInLines":false}]},
-            {"depth":11,"label":"before send TracingChannelInterceptor::preSend","hints":[{"key":"headers added","value":"traceparent, ecotone_tracing_delivery","shownInLines":false}]},
+            {"depth":11,"label":"before send TracingChannelInterceptor::preSend","hints":[{"key":"headers added","value":"traceparent, tracestate, ecotone_tracing_delivery","shownInLines":false}]},
             {"depth":12,"label":"span send orders"},
             {"depth":13,"label":"put on channel orders"},
             {"depth":8,"label":"after send SendRetryChannelInterceptor::afterSendCompletion","hints":[{"key":"failure","value":"none","shownInLines":false}]},

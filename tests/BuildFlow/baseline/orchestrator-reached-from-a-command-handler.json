@@ -87,7 +87,7 @@
             {"depth":8,"label":"forward to approval.workflow","hints":[{"key":"chosen by","value":"output channel of class@anonymous::request","shownInLines":true},{"key":"kept","value":"reply channel of the request","shownInLines":false},{"key":"payload","value":"string","shownInLines":false}]},
             {"depth":9,"label":"publish-subscribe channel approval.workflow"},
             {"depth":10,"label":"orchestrator class@anonymous::workflow","hints":[{"key":"returns","value":"array","shownInLines":false}]},
-            {"depth":10,"label":"forward to approval.validate","hints":[{"key":"chosen by","value":"routing slip, next: approval.notify","shownInLines":true},{"key":"routing slip","value":"adds approval.validate, approval.notify","shownInLines":true},{"key":"kept","value":"reply channel of the request","shownInLines":false},{"key":"payload","value":"string","shownInLines":false}]},
+            {"depth":10,"label":"forward to approval.validate","hints":[{"key":"chosen by","value":"routing slip, next: approval.notify","shownInLines":true},{"key":"routing slip","value":"adds approval.validate, approval.notify","shownInLines":true},{"key":"kept","value":"reply channel of the request","shownInLines":false},{"key":"payload","value":"string","shownInLines":false},{"key":"headers added","value":"ecotone_orchestrator_slip_steps","shownInLines":false}]},
             {"depth":11,"label":"direct channel approval.validate"},
             {"depth":12,"label":"around MessageHandlerLogger::aroundMessageHandler"},
             {"depth":13,"label":"around TracingInterceptor::traceHandlerEndpoint"},

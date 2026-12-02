@@ -57,7 +57,7 @@
             {"depth":3,"label":"span send orchestrator"},
             {"depth":4,"label":"direct channel ecotone.orchestrator.entrypoint"},
             {"depth":5,"label":"orchestrator OrchestratorGatewayEntrypoint::handle","hints":[{"key":"returns","value":"array","shownInLines":false}]},
-            {"depth":5,"label":"forward to approval.validate","hints":[{"key":"chosen by","value":"routing slip, next: approval.notify","shownInLines":true},{"key":"routing slip","value":"adds approval.validate, approval.notify","shownInLines":true},{"key":"kept","value":"reply channel of the request","shownInLines":false},{"key":"payload","value":"string","shownInLines":false}]},
+            {"depth":5,"label":"forward to approval.validate","hints":[{"key":"chosen by","value":"routing slip, next: approval.notify","shownInLines":true},{"key":"routing slip","value":"adds approval.validate, approval.notify","shownInLines":true},{"key":"kept","value":"reply channel of the request","shownInLines":false},{"key":"payload","value":"string","shownInLines":false},{"key":"headers added","value":"ecotone_orchestrator_slip_steps","shownInLines":false}]},
             {"depth":6,"label":"direct channel approval.validate"},
             {"depth":7,"label":"around MessageHandlerLogger::aroundMessageHandler"},
             {"depth":8,"label":"around TracingInterceptor::traceHandlerEndpoint"},

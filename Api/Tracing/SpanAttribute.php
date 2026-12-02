@@ -17,7 +17,7 @@ final class SpanAttribute
     public const PROJECTION_OPERATION = 'ecotone.projection.operation';
     public const TRACE_ROOT = 'ecotone.trace.root';
     public const TRACE_CARRIED = 'ecotone.trace.carried';
-    public const TRACE_UNTRACKED = 'ecotone.trace.untracked';
+    public const TRACE_EXCLUDED = 'ecotone.trace.excluded';
     public const TRACE_FAILED_ATTEMPT = 'ecotone.trace.failed_attempt';
     public const CODE_FUNCTION_NAME = 'code.function.name';
     public const CHANNEL_NAME = 'ecotone.channel.name';

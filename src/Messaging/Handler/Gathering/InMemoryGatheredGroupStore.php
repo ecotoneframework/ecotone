@@ -9,6 +9,7 @@ use Ecotone\Api\Messaging\CollectedReleaseReason;
 use Ecotone\Api\Messaging\ConcurrencyException;
 use Ecotone\Api\Messaging\GatheredReleaseReason;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Support\MessageBuilder;
 use Throwable;
 
@@ -64,7 +65,13 @@ final class InMemoryGatheredGroupStore implements GatheredGroupStore
             'deadline' => $group['deadline'],
             'closedAt' => $group['closedAt'],
             'releaseReason' => $group['releaseReason'],
+            'correlationId' => self::correlationIdOf($group['original']),
         ], array_filter($this->groups, static fn (array $group): bool => $group['endpointId'] === $endpointId && ($closed ? $group['state'] !== 'open' : $group['state'] === 'open'))));
+    }
+
+    private static function correlationIdOf(Message $original): ?string
+    {
+        return $original->getHeaders()->containsKey(MessageHeaders::MESSAGE_CORRELATION_ID) ? (string) $original->getHeaders()->get(MessageHeaders::MESSAGE_CORRELATION_ID) : null;
     }
 
     public function collectMessage(string $endpointId, ?string $groupKey, string $gatherChannelName, ?int $maxSize, Message $message, ?int $deadline, callable $whenOpened, callable $whenReleased): void

@@ -16,6 +16,7 @@ use Ecotone\Messaging\Channel\InMemoryStreamingChannel;
 use Ecotone\Messaging\Channel\MessageChannelWithSerializationBuilder;
 use Ecotone\Messaging\Channel\PublishSubscribeChannel;
 use Ecotone\Messaging\Channel\QueueChannel;
+use Ecotone\Messaging\Channel\TransportTypedMessageChannelBuilder;
 use Ecotone\Messaging\Config\Container\Definition;
 use Ecotone\Messaging\Config\Container\MessagingContainerBuilder;
 use Ecotone\Messaging\Config\Container\Reference;
@@ -29,7 +30,7 @@ use Ecotone\Messaging\Support\MessageBuilder;
 /**
  * licence Apache-2.0
  */
-class SimpleMessageChannelBuilder implements MessageChannelWithSerializationBuilder, FinalFailureStrategyChannelBuilder, DelayedMessageChannelBuilder
+class SimpleMessageChannelBuilder implements MessageChannelWithSerializationBuilder, FinalFailureStrategyChannelBuilder, DelayedMessageChannelBuilder, TransportTypedMessageChannelBuilder
 {
     private function __construct(
         private string                        $messageChannelName,
@@ -104,6 +105,11 @@ class SimpleMessageChannelBuilder implements MessageChannelWithSerializationBuil
     public function maximumDelay(): ?Duration
     {
         return null;
+    }
+
+    public function transportType(): string
+    {
+        return 'in_memory';
     }
 
     public function isPollable(): bool

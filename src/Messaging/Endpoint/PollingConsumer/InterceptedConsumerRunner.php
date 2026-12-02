@@ -19,6 +19,7 @@ use Ecotone\Messaging\Scheduling\CronTrigger;
 use Ecotone\Messaging\Scheduling\PeriodicTrigger;
 use Ecotone\Messaging\Scheduling\SyncTaskScheduler;
 use Ecotone\Messaging\Support\MessageBuilder;
+use Ecotone\Modelling\MessageHandling\MetadataPropagator\MessageHeadersPropagatorInterceptor;
 
 /**
  * licence Apache-2.0
@@ -37,6 +38,7 @@ class InterceptedConsumerRunner implements EndpointRunner
         private AsyncHandlerAnnotationRegistry $asyncHandlerAnnotationRegistry,
         private AsyncEndpointAnnotationContext $asyncEndpointAnnotationContext,
         private MessageBuilder $messageBuilder,
+        private MessageHeadersPropagatorInterceptor $headersPropagator,
         private bool $drainsAQueue,
         private array $streamsConsumed,
         private array $handlersHandlingOneMessageAtATime,
@@ -71,6 +73,7 @@ class InterceptedConsumerRunner implements EndpointRunner
             asyncHandlerAnnotationRegistry: $handlerAnnotations,
             asyncEndpointAnnotationContext: $this->asyncEndpointAnnotationContext,
             messageBuilder: $this->messageBuilder,
+            headersPropagator: $this->headersPropagator,
         ))->execute($pollingMetadata);
     }
 
@@ -93,6 +96,7 @@ class InterceptedConsumerRunner implements EndpointRunner
                 asyncHandlerAnnotationRegistry: $this->asyncHandlerAnnotationRegistry,
                 asyncEndpointAnnotationContext: $this->asyncEndpointAnnotationContext,
                 messageBuilder: $this->messageBuilder,
+                headersPropagator: $this->headersPropagator,
             ),
         );
 

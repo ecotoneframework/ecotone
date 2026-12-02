@@ -124,7 +124,7 @@
             {"depth":12,"label":"handler RoutingSlipPrepender::transform","hints":[{"key":"returns","value":"a message of string","shownInLines":false}]},
             {"depth":12,"label":"forward to notifications","hints":[{"key":"chosen by","value":"output channel of RoutingSlipPrepender::transform","shownInLines":true},{"key":"routing slip","value":"adds order.notifying.target.execute","shownInLines":true},{"key":"kept","value":"reply channel of the request","shownInLines":false},{"key":"payload","value":"string","shownInLines":false},{"key":"headers added","value":"ecotone_modelling_bus_routing_key","shownInLines":false},{"key":"headers removed","value":"ecotone.modelling.bus.command_by_name","shownInLines":false}]},
             {"depth":13,"label":"send notifications"},
-            {"depth":14,"label":"before send TraceOfSenderChannelInterceptor::preSend","hints":[{"key":"headers added","value":"traceparent","shownInLines":false}]},
+            {"depth":14,"label":"before send TraceOfSenderChannelInterceptor::preSend","hints":[{"key":"headers added","value":"traceparent, tracestate","shownInLines":false}]},
             {"depth":15,"label":"before send CoroutineMessageChannelHoldingInterceptor::preSend","hints":[{"key":"stopped","value":"no message passed on","shownInLines":true}]},
             {"depth":9,"label":"no hand-over","hints":[{"key":"outcome","value":"nothing returned by the router","shownInLines":true}]},
             {"depth":6,"label":"send notifications","hints":[{"key":"taken by","value":"process 2, on a coroutine of the sending process","shownInLines":true}]},

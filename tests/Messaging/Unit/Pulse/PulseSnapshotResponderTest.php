@@ -14,6 +14,7 @@ use Ecotone\Api\Attribute\MessageGateway;
 use Ecotone\Api\Attribute\Payload;
 use Ecotone\Api\Attribute\QueryHandler;
 use Ecotone\Api\ExtensionObject\DistributedServiceMap;
+use Ecotone\Api\ExtensionObject\DynamicMessageChannelBuilder;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
@@ -146,10 +147,22 @@ final class PulseSnapshotResponderTest extends TestCase
         $snapshot = json_decode($pulse->snapshots[0], true, flags: JSON_THROW_ON_ERROR);
         self::assertSame(2, $snapshot['schemaVersion']);
         self::assertSame([
-            ['name' => 'order_channel', 'kind' => 'queue', 'consumerToRun' => 'order_channel', 'handlers' => [], 'ready' => null, 'delayed' => null, 'inFlight' => null, 'consumers' => null, 'probeError' => null, 'setUp' => null],
-            ['name' => 'orders_async', 'kind' => 'async', 'consumerToRun' => 'orders_async', 'handlers' => ['order.place_later → placeLater'], 'ready' => null, 'delayed' => null, 'inFlight' => null, 'consumers' => null, 'probeError' => null, 'setUp' => null],
-            ['name' => 'unused_queue', 'kind' => 'queue', 'consumerToRun' => 'unused_queue', 'handlers' => [], 'ready' => null, 'delayed' => null, 'inFlight' => null, 'consumers' => null, 'probeError' => null, 'setUp' => null],
+            ['name' => 'order_channel', 'kind' => 'queue', 'transport' => 'in_memory', 'consumerToRun' => 'order_channel', 'handlers' => [], 'ready' => null, 'delayed' => null, 'inFlight' => null, 'consumers' => null, 'probeError' => null, 'setUp' => null],
+            ['name' => 'orders_async', 'kind' => 'async', 'transport' => 'in_memory', 'consumerToRun' => 'orders_async', 'handlers' => ['order.place_later → placeLater'], 'ready' => null, 'delayed' => null, 'inFlight' => null, 'consumers' => null, 'probeError' => null, 'setUp' => null],
+            ['name' => 'unused_queue', 'kind' => 'queue', 'transport' => 'in_memory', 'consumerToRun' => 'unused_queue', 'handlers' => [], 'ready' => null, 'delayed' => null, 'inFlight' => null, 'consumers' => null, 'probeError' => null, 'setUp' => null],
         ], $snapshot['channels']);
+    }
+
+    public function test_a_channel_whose_builder_does_not_name_its_transport_is_reported_without_one_while_an_in_memory_queue_says_in_memory(): void
+    {
+        $channels = [...$this->channels(), SimpleMessageChannelBuilder::createQueueChannel('orders_a'), SimpleMessageChannelBuilder::createQueueChannel('orders_b'), DynamicMessageChannelBuilder::createRoundRobin('orders_dynamic', ['orders_a', 'orders_b'])];
+        $orderService = $this->orderService($this->orders(), $channels);
+        $pulse = $this->pulseReplies();
+        $pulseService = $this->pulseService($pulse, $channels);
+
+        $snapshot = $this->snapshotAnsweredTo(request: '{}', pulseService: $pulseService, orderService: $orderService, pulse: $pulse);
+
+        self::assertSame(['order_channel' => 'in_memory', 'orders_a' => 'in_memory', 'orders_b' => 'in_memory', 'orders_dynamic' => null], array_column($snapshot['channels'], 'transport', 'name'));
     }
 
     public function test_an_asynchronous_service_map_is_reported_in_the_topology(): void

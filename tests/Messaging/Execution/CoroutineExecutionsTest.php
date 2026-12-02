@@ -77,6 +77,28 @@ final class CoroutineExecutionsTest extends TestCase
         $this->assertSame(['left behind' => null], $ecotone->sendQueryWithRouting('parcel.tenantSeenByEventHandler'));
     }
 
+    public function test_coroutine_outliving_the_handler_of_a_consumed_message_does_not_propagate_the_headers_of_the_next_consumed_message(): void
+    {
+        $ecotone = $this->bootstrapParcels();
+        $ecotone->sendCommandWithRouting('parcel.sendLaterFromCoroutineLeftBehind', ['parcelId' => 'left behind', 'pauseSeconds' => 0.05], metadata: ['tenant' => 'tenant-of-left-behind']);
+        $ecotone->sendCommandWithRouting('parcel.pauseLater', ['pauseSeconds' => 0.2], metadata: ['tenant' => 'tenant-of-next-message']);
+
+        CoroutineTesting::runAtOnce(fn () => $ecotone->run('parcels', ExecutionPollingMetadata::createWithFinishWhenNoMessages()));
+
+        $this->assertSame(['left behind' => null], $ecotone->sendQueryWithRouting('parcel.tenantSeenByEventHandler'));
+    }
+
+    public function test_coroutine_outliving_the_handler_of_a_message_consumed_from_the_console_does_not_propagate_the_headers_of_the_next_consumed_message(): void
+    {
+        $ecotone = $this->bootstrapParcels();
+        $ecotone->sendCommandWithRouting('parcel.sendLaterFromCoroutineLeftBehind', ['parcelId' => 'left behind', 'pauseSeconds' => 0.05], metadata: ['tenant' => 'tenant-of-left-behind']);
+        $ecotone->sendCommandWithRouting('parcel.pauseLater', ['pauseSeconds' => 0.2], metadata: ['tenant' => 'tenant-of-next-message']);
+
+        CoroutineTesting::runAtOnce(fn () => $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'parcels', 'finishWhenNoMessages' => true]));
+
+        $this->assertSame(['left behind' => null], $ecotone->sendQueryWithRouting('parcel.tenantSeenByEventHandler'));
+    }
+
     public function test_first_messages_handled_at_once_after_boot_are_all_handled(): void
     {
         $counter = new class () {
@@ -219,6 +241,20 @@ final class CoroutineExecutionsTest extends TestCase
                 usleep((int) ($command['pauseSeconds'] * 1_000_000));
             }
 
+            #[Asynchronous('parcels')]
+            #[CommandHandler('parcel.sendLaterFromCoroutineLeftBehind', endpointId: 'parcel.sendingLaterFromCoroutineLeftBehind')]
+            public function sendLaterFromCoroutineLeftBehind(array $command, EventBus $eventBus): void
+            {
+                $this->sendFromCoroutineLeftBehind($command, $eventBus);
+            }
+
+            #[Asynchronous('parcels')]
+            #[CommandHandler('parcel.pauseLater', endpointId: 'parcel.pausingLater')]
+            public function pauseLater(array $command): void
+            {
+                $this->pause($command);
+            }
+
             #[EventHandler]
             public function when(ParcelWasSent $event, #[Header('tenant')] ?string $tenant = null): void
             {
@@ -232,7 +268,7 @@ final class CoroutineExecutionsTest extends TestCase
             }
         };
 
-        return EcotoneLite::bootstrapFlowTesting([], [$parcels]);
+        return EcotoneLite::bootstrapFlowTesting(classesToResolve: [], containerOrAvailableServices: [$parcels], extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('parcels')]);
     }
 }
 

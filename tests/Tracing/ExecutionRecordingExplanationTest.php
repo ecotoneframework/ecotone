@@ -109,7 +109,7 @@ final class ExecutionRecordingExplanationTest extends TracingTestCase
     public function test_hints_that_do_not_decide_the_flow_are_printed_only_when_every_hint_is_asked_for(): void
     {
         self::assertSame([], preg_grep('/↳ headers added: /', $this->asynchronousOrder()));
-        self::assertNotEmpty(preg_grep('/↳ headers added: traceparent, ecotone_tracing_delivery$/', $this->asynchronousOrder(withEveryHint: true)));
+        self::assertNotEmpty(preg_grep('/↳ headers added: traceparent, tracestate, ecotone_tracing_delivery$/', $this->asynchronousOrder(withEveryHint: true)));
     }
 
     public function test_a_gatherer_process_is_titled_by_what_it_received_and_its_handler_and_its_first_step_says_which_part_report_it_took(): void

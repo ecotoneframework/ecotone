@@ -52,11 +52,12 @@ final class GatheringConsoleCommands
         $groups = $closed ? $this->groups->listClosedGroups($endpointId) : $this->groups->listOpenGroups($endpointId);
 
         return ConsoleCommandResultSet::create(
-            columnHeaders: ['Group id', 'Endpoint id', 'Group key', 'State', 'Expected size', 'Recorded', 'Missing parts', 'Late parts', 'Opened at', 'Deadline', 'Closed at', 'Release reason'],
+            columnHeaders: ['Group id', 'Endpoint id', 'Group key', 'Correlation id', 'State', 'Expected size', 'Recorded', 'Missing parts', 'Late parts', 'Opened at', 'Deadline', 'Closed at', 'Release reason'],
             rows: array_map(static fn (array $group): array => [
                 $group['groupId'],
                 $group['endpointId'],
                 $group['groupKey'] ?? '',
+                $group['correlationId'] ?? '',
                 $group['state'],
                 $group['expectedSize'] ?? 'no expected size',
                 $group['recorded'],

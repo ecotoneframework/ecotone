@@ -23,6 +23,7 @@ class PollToGatewayTaskExecutor
         private AsyncHandlerAnnotationRegistry $asyncHandlerAnnotationRegistry,
         private AsyncEndpointAnnotationContext $asyncEndpointAnnotationContext,
         private MessageBuilder $messageBuilder,
+        private MessageHeadersPropagatorInterceptor $headersPropagator,
     ) {
     }
 
@@ -44,11 +45,11 @@ class PollToGatewayTaskExecutor
                 );
             }
             try {
-                $this->gateway->execute([
+                $this->headersPropagator->handleConsumedMessage(fn () => $this->gateway->execute([
                     $this->messageBuilder->fromMessage($message)
                         ->setHeader(MessageHeaders::CONSUMER_POLLING_METADATA, $pollingMetadata)
                         ->build(),
-                ]);
+                ]));
             } finally {
                 $this->asyncEndpointAnnotationContext->clear();
             }

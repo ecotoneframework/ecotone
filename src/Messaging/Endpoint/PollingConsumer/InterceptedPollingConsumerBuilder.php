@@ -29,6 +29,7 @@ use Ecotone\Messaging\Handler\MessageHandlerBuilder;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\AroundInterceptorBuilder;
 use Ecotone\Messaging\Handler\Recoverability\RetryRunner;
 use Ecotone\Messaging\Support\MessageBuilder;
+use Ecotone\Modelling\MessageHandling\MetadataPropagator\MessageHeadersPropagatorInterceptor;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -117,6 +118,7 @@ abstract class InterceptedPollingConsumerBuilder implements MessageHandlerConsum
             new Reference(AsyncHandlerAnnotationRegistry::class),
             new Reference(AsyncEndpointAnnotationContext::class),
             new Reference(MessageBuilder::class),
+            new Reference(MessageHeadersPropagatorInterceptor::class),
             true,
             $streamsConsumed,
             $handlersHandlingOneMessageAtATime,

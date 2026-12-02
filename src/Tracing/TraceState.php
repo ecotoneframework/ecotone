@@ -15,6 +15,7 @@ final class TraceState
     private const VENDOR = 'ecotone';
     private const CARRIED = 'carried';
     private const UNTRACKED = 'untracked';
+    private const EXCLUDED = 'excluded';
 
     public static function isCarried(Message $message): bool
     {
@@ -26,6 +27,16 @@ final class TraceState
         return self::entryOfMessage($message) === self::UNTRACKED;
     }
 
+    public static function isExcluded(Message $message): bool
+    {
+        return self::entryOfMessage($message) === self::EXCLUDED;
+    }
+
+    public static function comesFromOutsideEcotone(Message $message): bool
+    {
+        return self::entryOfMessage($message) === null;
+    }
+
     public static function withCarried(string $tracestate): string
     {
         return self::withEntry($tracestate, self::CARRIED);
@@ -34,6 +45,11 @@ final class TraceState
     public static function withUntracked(string $tracestate): string
     {
         return self::withEntry($tracestate, self::UNTRACKED);
+    }
+
+    public static function withExcluded(string $tracestate): string
+    {
+        return self::withEntry($tracestate, self::EXCLUDED);
     }
 
     private static function withEntry(string $tracestate, string $value): string

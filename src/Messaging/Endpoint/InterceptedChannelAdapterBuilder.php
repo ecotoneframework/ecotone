@@ -30,6 +30,7 @@ use Ecotone\Messaging\Handler\Logger\LoggingGateway;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\AroundInterceptorBuilder;
 use Ecotone\Messaging\Handler\Recoverability\RetryRunner;
 use Ecotone\Messaging\Support\MessageBuilder;
+use Ecotone\Modelling\MessageHandling\MetadataPropagator\MessageHeadersPropagatorInterceptor;
 
 /**
  * Class InterceptedConsumerBuilder
@@ -99,6 +100,7 @@ abstract class InterceptedChannelAdapterBuilder implements ChannelAdapterConsume
             new Reference(AsyncHandlerAnnotationRegistry::class),
             new Reference(AsyncEndpointAnnotationContext::class),
             new Reference(MessageBuilder::class),
+            new Reference(MessageHeadersPropagatorInterceptor::class),
             $this->drainsAQueue(),
             $this->streamsConsumed(),
             $this->handlersHandlingOneMessageAtATime(),

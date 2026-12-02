@@ -148,13 +148,11 @@ final class TracingInterceptor
         $carrier = [MessageHeaders::TRACEPARENT => $span->context()->toTraceparent()];
         $tracking = ($trackedBy ?? $span)->attributes();
         $traceState = match (true) {
-            (bool) ($tracking[SpanAttribute::TRACE_UNTRACKED] ?? false) => TraceState::withUntracked($span->context()->traceState),
+            (bool) ($tracking[SpanAttribute::TRACE_EXCLUDED] ?? false) => TraceState::withExcluded($span->context()->traceState),
             (bool) ($tracking[SpanAttribute::TRACE_CARRIED] ?? false) => TraceState::withCarried($span->context()->traceState),
-            default => $span->context()->traceState,
+            default => TraceState::withUntracked($span->context()->traceState),
         };
-        if ($traceState !== '') {
-            $carrier[MessageHeaders::TRACESTATE] = $traceState;
-        }
+        $carrier[MessageHeaders::TRACESTATE] = $traceState;
 
         return $carrier;
     }
@@ -171,7 +169,7 @@ final class TracingInterceptor
 
         return array_filter([
             SpanAttribute::TRACE_CARRIED => (bool) ($current->attributes()[SpanAttribute::TRACE_CARRIED] ?? false),
-            SpanAttribute::TRACE_UNTRACKED => (bool) ($current->attributes()[SpanAttribute::TRACE_UNTRACKED] ?? false),
+            SpanAttribute::TRACE_EXCLUDED => (bool) ($current->attributes()[SpanAttribute::TRACE_EXCLUDED] ?? false),
         ]);
     }
 
@@ -180,10 +178,15 @@ final class TracingInterceptor
      */
     public static function trackingAttributesCarriedBy(Message $message, bool $startsTheTraceHere): array
     {
-        if (TraceState::isUntracked($message)) {
-            return [SpanAttribute::TRACE_UNTRACKED => true];
+        if (TraceState::isExcluded($message)) {
+            return [SpanAttribute::TRACE_EXCLUDED => true];
         }
-        $carried = $startsTheTraceHere ? self::remoteParentOf($message) !== null : TraceState::isCarried($message);
+        if (TraceState::isUntracked($message)) {
+            return [];
+        }
+        $carried = $startsTheTraceHere
+            ? self::remoteParentOf($message) !== null
+            : TraceState::isCarried($message) || (TraceState::comesFromOutsideEcotone($message) && $message->getHeaders()->containsKey(MessageHeaders::TRACEPARENT));
 
         return $carried ? [SpanAttribute::TRACE_CARRIED => true] : [];
     }

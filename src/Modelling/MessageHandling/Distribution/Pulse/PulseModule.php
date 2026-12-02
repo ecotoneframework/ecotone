@@ -18,6 +18,7 @@ use Ecotone\Api\Messaging\ConfiguredMessagingSystem;
 use Ecotone\Api\Pulse\PulseConfiguration;
 use Ecotone\Messaging\Channel\DepthProbedMessageChannelBuilder;
 use Ecotone\Messaging\Channel\MessageChannelBuilderOnSameConnection;
+use Ecotone\Messaging\Channel\TransportTypedMessageChannelBuilder;
 use Ecotone\Messaging\Config\Annotation\AnnotatedDefinitionReference;
 use Ecotone\Messaging\Config\Annotation\AnnotationModule;
 use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\AsynchronousModule;
@@ -169,7 +170,7 @@ final class PulseModule implements AnnotationModule
 
     /**
      * @param DistributedServiceMap[] $serviceMaps
-     * @return array{channels: list<array{name: string, kind: string, probeGroup: string|null, destination: string|null, tenantScoped: bool}>, probes: array<string, Definition>}
+     * @return array{channels: list<array{name: string, kind: string, transport: string|null, probeGroup: string|null, destination: string|null, tenantScoped: bool}>, probes: array<string, Definition>}
      */
     private function channelsOf(array $serviceMaps, array $extensionObjects, array $tenantProbeGroups): array
     {
@@ -193,7 +194,7 @@ final class PulseModule implements AnnotationModule
                 if ($probeGroup !== null && ! isset($probes[$probeGroup])) {
                     $probes[$probeGroup] = $channelBuilder->depthProbeDefinition();
                 }
-                $channels[$name] = ['name' => $name, 'kind' => in_array($name, $this->asynchronousHandlerChannels, true) ? 'async' : 'queue', 'probeGroup' => $probeGroup, 'destination' => $probeGroup === null ? null : $channelBuilder->depthProbeDestination(), 'tenantScoped' => $probeGroup !== null && in_array($probeGroup, $tenantProbeGroups, true)];
+                $channels[$name] = ['name' => $name, 'kind' => in_array($name, $this->asynchronousHandlerChannels, true) ? 'async' : 'queue', 'transport' => $channelBuilder instanceof TransportTypedMessageChannelBuilder ? $channelBuilder->transportType() : null, 'probeGroup' => $probeGroup, 'destination' => $probeGroup === null ? null : $channelBuilder->depthProbeDestination(), 'tenantScoped' => $probeGroup !== null && in_array($probeGroup, $tenantProbeGroups, true)];
             }
         }
         ksort($channels);

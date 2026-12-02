@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Ecotone\Messaging\Channel;
 
-use Ecotone\Api\ExtensionObject\MessageChannelBuilder;
 use Ecotone\Messaging\Config\Container\Definition;
 
 /**
@@ -12,7 +11,7 @@ use Ecotone\Messaging\Config\Container\Definition;
  *
  * @internal
  */
-interface DepthProbedMessageChannelBuilder extends MessageChannelBuilder
+interface DepthProbedMessageChannelBuilder extends TransportTypedMessageChannelBuilder
 {
     public function depthProbeGroup(): string;
 

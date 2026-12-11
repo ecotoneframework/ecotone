@@ -66,8 +66,9 @@ final class ContainerCacheLayout
         return new self(
             $annotationFinder,
             new ServiceCacheConfiguration(
-                $useHashSubDirectory ? $cacheDirectory . DIRECTORY_SEPARATOR . $configHash : $cacheDirectory,
-                $shouldUseCache && $providedServiceIds !== null && ! self::containsAnonymousClass($annotationFinder->registeredClasses()),
+                path: $useHashSubDirectory ? $cacheDirectory . DIRECTORY_SEPARATOR . $configHash : $cacheDirectory,
+                shouldUseCache: $shouldUseCache && $providedServiceIds !== null && ! self::containsAnonymousClass($annotationFinder->registeredClasses()),
+                rebuiltOnCodeChange: $useHashSubDirectory,
             ),
             $configHash,
         );

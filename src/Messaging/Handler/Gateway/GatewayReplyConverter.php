@@ -7,10 +7,10 @@ namespace Ecotone\Messaging\Handler\Gateway;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\Messaging\Future;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Conversion\ConversionService;
 use Ecotone\Messaging\Handler\Type;
 use Ecotone\Messaging\Support\InvalidArgumentException;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Generator;
 
 /**

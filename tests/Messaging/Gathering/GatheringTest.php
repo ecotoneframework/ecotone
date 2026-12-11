@@ -890,9 +890,9 @@ final class GatheringTest extends TestCase
         $ecotone->runConsoleCommand('ecotone:gathering:list', ['endpointId' => 'summary.handler']);
         $ecotone->runConsoleCommand('ecotone:gathering:release', ['groupId' => $groupId]);
         $ecotone->runConsoleCommand('ecotone:gathering:discard', ['groupId' => $groupId]);
-        $ecotone->runConsoleCommand('ecotone:gathering:cleanup');
+        $ecotone->runConsoleCommand('ecotone:gathering:remove-expired-groups');
 
-        self::assertSame(['ecotone:gathering:list', 'ecotone:gathering:release', 'ecotone:gathering:discard', 'ecotone:gathering:cleanup'], $handler->consoleCommands);
+        self::assertSame(['ecotone:gathering:list', 'ecotone:gathering:release', 'ecotone:gathering:discard', 'ecotone:gathering:remove-expired-groups'], $handler->consoleCommands);
     }
 
     public function test_part_returning_nothing_counts_as_done(): void

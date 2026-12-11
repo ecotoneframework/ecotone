@@ -3,7 +3,7 @@
 namespace Ecotone\Messaging\Handler\Transformer;
 
 use Ecotone\Api\Messaging\Message;
-use Ecotone\Messaging\Support\MessageBuilder;
+use Ecotone\Api\Messaging\MessageBuilder;
 
 /**
  * licence Apache-2.0

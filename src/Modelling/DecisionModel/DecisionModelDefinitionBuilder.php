@@ -28,6 +28,7 @@ use Ecotone\Messaging\Handler\ClassDefinition;
 use Ecotone\Messaging\Handler\InterfaceToCallRegistry;
 use Ecotone\Messaging\Handler\Type;
 use Ecotone\Modelling\AggregateFlow\SaveAggregate\AggregateResolver\AggregateDefinitionResolver;
+use Ecotone\Modelling\EventSourcingExecutor\ApplyStyle;
 
 use function implode;
 
@@ -69,7 +70,10 @@ final class DecisionModelDefinitionBuilder
     ): DecisionModelDefinition|AggregateBackedDecisionModelDefinition {
         $className = $classDefinition->getClassType()->toString();
 
-        self::assertPublicNoArgumentConstructor($className);
+        $applyStyle = ApplyStyle::resolveFor($classDefinition, $interfaceToCallRegistry);
+        if (! $applyStyle->returnsNextState()) {
+            self::assertPublicNoArgumentConstructor($className);
+        }
         self::assertNotAlsoAnAggregateOrSaga($className);
         self::assertNoMessageHandlerDeclaredOnTheModelItself($classDefinition, $interfaceToCallRegistry);
 
@@ -358,7 +362,7 @@ final class DecisionModelDefinitionBuilder
                 continue;
             }
 
-            if ($interfaceToCall->isStaticallyCalled()) {
+            if ($interfaceToCall->isStaticallyCalled() && $interfaceToCall->hasReturnTypeVoid()) {
                 throw ConfigurationException::create("{$interfaceToCall} is an #[Apply] method and should not be static.");
             }
 

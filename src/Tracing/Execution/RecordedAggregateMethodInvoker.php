@@ -18,11 +18,11 @@ final class RecordedAggregateMethodInvoker implements AggregateMethodInvoker
     {
     }
 
-    public function executeMethod(mixed $aggregate, ApplyMethod $applyMethod, Message $message): void
+    public function executeMethod(mixed $aggregate, ApplyMethod $applyMethod, Message $message): mixed
     {
         $step = $this->tracer->startStep('apply ' . ExecutionRecorder::typeOf($message->getPayload()) . ' to ' . ExecutionRecorder::typeOf($aggregate), hints: [ExecutionHint::detail(ExecutionHint::SERVICE, ExecutionRecordingTracer::shortClassOf($this->aggregateMethodInvoker::class))]);
         try {
-            $this->aggregateMethodInvoker->executeMethod(aggregate: $aggregate, applyMethod: $applyMethod, message: $message);
+            $result = $this->aggregateMethodInvoker->executeMethod(aggregate: $aggregate, applyMethod: $applyMethod, message: $message);
         } catch (Throwable $failure) {
             if ($step !== null) {
                 $this->tracer->failStep($step, $failure);
@@ -33,5 +33,7 @@ final class RecordedAggregateMethodInvoker implements AggregateMethodInvoker
         if ($step !== null) {
             $this->tracer->endStep($step, '');
         }
+
+        return $result;
     }
 }

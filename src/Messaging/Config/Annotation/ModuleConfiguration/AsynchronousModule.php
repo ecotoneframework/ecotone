@@ -40,7 +40,7 @@ final class AsynchronousModule implements AnnotationModule
      * @param array<string, array<string>> $asyncEndpoints
      * @param array<string, array<string>> $streamSourcesAsyncEndpoints
      */
-    private function __construct(private array $asyncEndpoints, private array $streamSourcesAsyncEndpoints)
+    private function __construct(private array $asyncEndpoints, private array $streamSourcesAsyncEndpoints, private array $asyncHandlers)
     {
     }
 
@@ -58,6 +58,7 @@ final class AsynchronousModule implements AnnotationModule
         );
 
         $registeredAsyncEndpoints = [];
+        $asyncHandlers = [];
         $streamSourcesAsyncEndpoints = [];
         foreach ($asynchronousClasses as $asynchronousClass) {
             /** @var Asynchronous $asyncClass */
@@ -84,6 +85,7 @@ final class AsynchronousModule implements AnnotationModule
                         }
 
                         $registeredAsyncEndpoints[$annotationForMethod->getEndpointId()] = $asyncClass->getChannelName();
+                        $asyncHandlers[$annotationForMethod->getEndpointId()] = [$endpoint->getClassName(), $endpoint->getMethodName()];
                     }
                 }
             }
@@ -110,11 +112,12 @@ final class AsynchronousModule implements AnnotationModule
                     }
 
                     $registeredAsyncEndpoints[$annotationForMethod->getEndpointId()] = $asyncAnnotation->getChannelName();
+                    $asyncHandlers[$annotationForMethod->getEndpointId()] = [$endpoint->getClassName(), $endpoint->getMethodName()];
                 }
             }
         }
 
-        return new self($registeredAsyncEndpoints, $streamSourcesAsyncEndpoints);
+        return new self($registeredAsyncEndpoints, $streamSourcesAsyncEndpoints, $asyncHandlers);
     }
 
     public function getSynchronousChannelFor(string $handlerChannelName, string $endpointIdToLookFor): ?string
@@ -146,7 +149,11 @@ final class AsynchronousModule implements AnnotationModule
         $pollingMetadata = ExtensionObjectResolver::resolve(PollingMetadata::class, $extensionObjects);
         $polingChannelBuilders = ExtensionObjectResolver::resolve(SimpleMessageChannelBuilder::class, $extensionObjects);
 
+        $channelBuilders = ExtensionObjectResolver::resolve(MessageChannelBuilder::class, $extensionObjects);
         foreach ($endpointChannels as $endpointChannel => $asyncChannels) {
+            if (isset($this->asyncHandlers[$endpointChannel])) {
+                DeliveryAttributesOnChannels::refuseUnsupported(handler: $interfaceToCallRegistry->getFor(...$this->asyncHandlers[$endpointChannel]), endpointId: $endpointChannel, channelNames: $asyncChannels, channelBuilders: $channelBuilders);
+            }
             $messagingConfiguration->registerAsynchronousEndpoint($asyncChannels, $endpointChannel);
             $this->registerDefaultPollingMetadata($bootstrapConfiguration, $asyncChannels, $pollingMetadata, $polingChannelBuilders, $messagingConfiguration);
         }

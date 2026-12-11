@@ -47,6 +47,7 @@ use Ecotone\Api\Messaging\ErrorContext;
 use Ecotone\Api\Messaging\GatheredParts;
 use Ecotone\Api\Messaging\GatheredReleaseReason;
 use Ecotone\Api\Messaging\MessageHeaders;
+use Ecotone\Api\Messaging\RejectMessageException;
 use Ecotone\Api\Projecting\FromStream;
 use Ecotone\Api\Projecting\FromTaggedStream;
 use Ecotone\Api\Projecting\Partitioned;
@@ -58,7 +59,6 @@ use Ecotone\Api\Scheduling\SleepInterface;
 use Ecotone\Api\Tracing\TracingConfiguration;
 use Ecotone\Api\Tracing\TracingLevel;
 use Ecotone\Messaging\Config\ConfigurationException;
-use Ecotone\Messaging\Endpoint\PollingConsumer\RejectMessageException;
 use Ecotone\Test\CoroutineTesting;
 use Ecotone\Test\LicenceTesting;
 use Fiber;
@@ -1203,6 +1203,82 @@ final class CoroutineMessageChannelTest extends TestCase
         ];
     }
 
+    public function test_a_message_of_a_handler_with_higher_priority_is_handled_before_the_ones_waiting(): void
+    {
+        $handler = new class () {
+            public array $handled = [];
+
+            #[Asynchronous('async')]
+            #[CommandHandler('order.standard', endpointId: 'order.standard.endpoint')]
+            public function standard(string $order): void
+            {
+                $this->handled[] = $order;
+            }
+
+            #[Priority(5)]
+            #[Asynchronous('async')]
+            #[CommandHandler('order.urgent', endpointId: 'order.urgent.endpoint')]
+            public function urgent(string $order): void
+            {
+                $this->handled[] = $order;
+            }
+
+            #[Priority(-1)]
+            #[Asynchronous('async')]
+            #[CommandHandler('order.whenever', endpointId: 'order.whenever.endpoint')]
+            public function whenever(string $order): void
+            {
+                $this->handled[] = $order;
+            }
+        };
+        $ecotone = EcotoneLite::bootstrapFlowTesting([], [$handler], extensionObjects: [CoroutineMessageChannelBuilder::create('async')], licenceKey: LicenceTesting::VALID_LICENCE);
+
+        CoroutineTesting::runAtOnce(static function () use ($ecotone): void {
+            $ecotone->sendCommandWithRouting('order.whenever', 'decaf');
+            $ecotone->sendCommandWithRouting('order.standard', 'espresso');
+            $ecotone->sendCommandWithRouting('order.urgent', 'flat white');
+            $ecotone->sendCommandWithRouting('order.standard', 'latte');
+            $ecotone->sendCommandWithRouting('order.urgent', 'cortado');
+        });
+
+        $this->assertSame(['flat white', 'cortado', 'espresso', 'latte', 'decaf'], $handler->handled);
+    }
+
+    public function test_priority_on_the_class_of_a_handler_and_priority_sent_in_metadata_decide_the_order(): void
+    {
+        $urgent = new #[Priority(5)] class {
+            public array $handled = [];
+
+            #[Asynchronous('async')]
+            #[CommandHandler('order.urgent', endpointId: 'order.urgent.endpoint')]
+            public function urgent(string $order): void
+            {
+                $this->handled[] = $order;
+            }
+        };
+        $standard = new class ($urgent) {
+            public function __construct(private object $urgent)
+            {
+            }
+
+            #[Asynchronous('async')]
+            #[CommandHandler('order.standard', endpointId: 'order.standard.endpoint')]
+            public function standard(string $order): void
+            {
+                $this->urgent->handled[] = $order;
+            }
+        };
+        $ecotone = EcotoneLite::bootstrapFlowTesting([], [$urgent, $standard], extensionObjects: [CoroutineMessageChannelBuilder::create('async')], licenceKey: LicenceTesting::VALID_LICENCE);
+
+        CoroutineTesting::runAtOnce(static function () use ($ecotone): void {
+            $ecotone->sendCommandWithRouting('order.standard', 'espresso');
+            $ecotone->sendCommandWithRouting('order.urgent', 'flat white');
+            $ecotone->sendCommandWithRouting('order.standard', 'latte', metadata: [MessageHeaders::PRIORITY => 10]);
+        });
+
+        $this->assertSame(['latte', 'flat white', 'espresso'], $urgent->handled);
+    }
+
     #[DataProvider('unsupported_delivery_attributes')]
     public function test_unsupported_delivery_attributes_are_refused_at_bootstrap(object $handler, string $attribute, string $reason): void
     {
@@ -1217,14 +1293,6 @@ final class CoroutineMessageChannelTest extends TestCase
     {
         return [
             [new class () {
-                #[Priority(2)]
-                #[Asynchronous('async')]
-                #[CommandHandler('handle', endpointId: 'handle.endpoint')]
-                public function handle(string $payload): void
-                {
-                }
-            }, 'Priority', 'messages are handled in FIFO order.'],
-            [new class () {
                 #[TimeToLive(100)]
                 #[Asynchronous('async')]
                 #[CommandHandler('handle', endpointId: 'handle.endpoint')]
@@ -1232,13 +1300,6 @@ final class CoroutineMessageChannelTest extends TestCase
                 {
                 }
             }, 'TimeToLive', 'messages in this queue do not expire.'],
-            [new #[Priority(2)] class {
-                #[Asynchronous('async')]
-                #[CommandHandler('handle', endpointId: 'handle.endpoint')]
-                public function handle(string $payload): void
-                {
-                }
-            }, 'Priority', 'messages are handled in FIFO order.'],
             [new #[TimeToLive(100)] class {
                 #[Asynchronous('async')]
                 #[CommandHandler('handle', endpointId: 'handle.endpoint')]

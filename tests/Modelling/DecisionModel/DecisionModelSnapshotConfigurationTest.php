@@ -13,10 +13,10 @@ use Ecotone\Api\EventSourcing\DynamicConsistencyBoundaryConfiguration;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\Gateway\DocumentStore;
 use Ecotone\Api\Lite\EcotoneLite;
+use Ecotone\Api\Messaging\InMemoryDocumentStore;
 use Ecotone\Messaging\Config\ConfigurationException;
 use Ecotone\Messaging\Conversion\Converter;
 use Ecotone\Messaging\Handler\Type;
-use Ecotone\Messaging\Store\Document\InMemoryDocumentStore;
 use Ecotone\Test\LicenceTesting;
 use PHPUnit\Framework\TestCase;
 

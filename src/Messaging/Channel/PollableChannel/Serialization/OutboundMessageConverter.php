@@ -5,6 +5,7 @@ namespace Ecotone\Messaging\Channel\PollableChannel\Serialization;
 use DateTimeInterface;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Scheduling\DatePoint;
 use Ecotone\Api\Scheduling\Duration;
@@ -13,7 +14,6 @@ use Ecotone\Messaging\Conversion\ConversionService;
 use Ecotone\Messaging\Handler\Type;
 use Ecotone\Messaging\MessageConverter\HeaderMapper;
 use Ecotone\Messaging\Support\FrameworkHeaders;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Apache-2.0

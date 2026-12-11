@@ -10,6 +10,7 @@ use function array_reverse;
 
 use Ecotone\Api\Messaging\BatchMessage;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageChannel;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Tracing\SpanAttribute;
@@ -18,7 +19,6 @@ use Ecotone\Messaging\Channel\AbstractChannelInterceptor;
 use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\AsynchronousModule;
 use Ecotone\Messaging\Execution\ExecutionList;
 use Ecotone\Messaging\Execution\ExecutionScope;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\Config\Routing\BusRoutingMapBuilder;
 use Throwable;
 

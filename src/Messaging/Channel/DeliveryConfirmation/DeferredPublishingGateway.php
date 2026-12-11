@@ -8,8 +8,8 @@ use Ecotone\Api\Messaging\BatchMessage;
 use Ecotone\Api\Messaging\ConfiguredMessagingSystem;
 use Ecotone\Api\Messaging\Future;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Enterprise

@@ -3,12 +3,12 @@
 namespace Ecotone\Modelling\AggregateFlow\SaveAggregate;
 
 use Ecotone\Api\Gateway\EventBus;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Config\Container\CompilableBuilder;
 use Ecotone\Messaging\Config\Container\Definition;
 use Ecotone\Messaging\Config\Container\MessagingContainerBuilder;
 use Ecotone\Messaging\Config\Container\Reference;
 use Ecotone\Messaging\Handler\Enricher\PropertyReaderAccessor;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\AggregateFlow\SaveAggregate\AggregateResolver\AggregateResolver;
 use Ecotone\Modelling\Repository\AllAggregateRepository;
 

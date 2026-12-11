@@ -223,29 +223,7 @@ final class EcotoneTestSupportModule extends NoExternalConfigurationModule imple
     public function getModuleExtensions(ServiceConfiguration $serviceConfiguration, array $serviceExtensions): array
     {
         $bootstrapConfiguration = ExtensionObjectResolver::resolveUnique(BootstrapConfiguration::class, $serviceExtensions, BootstrapConfiguration::createWithDefaults());
-        // Check if InMemoryEventStore will be registered
-        $shouldRegisterInMemoryStreamSource = false;
-
-        if (! $bootstrapConfiguration->isModulePackageEnabled(ModulePackageList::EVENT_SOURCING_PACKAGE)) {
-            // EVENT_SOURCING_PACKAGE is disabled, so we'll use InMemoryEventStore
-            $shouldRegisterInMemoryStreamSource = true;
-        } else {
-            // EVENT_SOURCING_PACKAGE is enabled, check if it's in-memory mode
-            $hasEventSourcingConfiguration = false;
-            foreach ($serviceExtensions as $extensionObject) {
-                if (class_exists(EventSourcingConfiguration::class) && $extensionObject instanceof EventSourcingConfiguration) {
-                    $hasEventSourcingConfiguration = true;
-                    if ($extensionObject->isInMemory()) {
-                        $shouldRegisterInMemoryStreamSource = true;
-                    }
-                    break;
-                }
-            }
-
-            if (! $hasEventSourcingConfiguration) {
-                $shouldRegisterInMemoryStreamSource = false;
-            }
-        }
+        $shouldRegisterInMemoryStreamSource = ! $bootstrapConfiguration->isModulePackageEnabled(ModulePackageList::EVENT_SOURCING_PACKAGE);
 
         if (! $shouldRegisterInMemoryStreamSource) {
             return [];
@@ -499,7 +477,6 @@ final class EcotoneTestSupportModule extends NoExternalConfigurationModule imple
                             GuardedTagBump::class,
                             new Reference(InMemoryEventStore::class),
                         );
-                        $registerInMemoryEventStoreStreamSource = true;
                     }
                     break;
                 }

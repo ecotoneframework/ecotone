@@ -7,6 +7,7 @@ namespace Ecotone\Messaging\Handler\Gateway;
 use Ecotone\Api\Attribute\Asynchronous;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\Interceptor\Precedence;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Messaging\PollableChannel;
 use Ecotone\Messaging\Config\Container\AttributeDefinition;
@@ -33,7 +34,6 @@ use Ecotone\Messaging\MessagingException;
 use Ecotone\Messaging\SubscribableChannel;
 use Ecotone\Messaging\Support\Assert;
 use Ecotone\Messaging\Support\InvalidArgumentException;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 use function is_a;
 

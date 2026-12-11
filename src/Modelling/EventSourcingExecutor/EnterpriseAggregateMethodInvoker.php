@@ -29,9 +29,9 @@ use Ecotone\Modelling\ApplyMethod;
  */
 final class EnterpriseAggregateMethodInvoker implements AggregateMethodInvoker
 {
-    public function executeMethod(mixed $aggregate, ApplyMethod $applyMethod, Message $message): void
+    public function executeMethod(mixed $aggregate, ApplyMethod $applyMethod, Message $message): mixed
     {
-        (new MethodInvoker(
+        return (new MethodInvoker(
             new MethodInvokerStaticObjectResolver($aggregate),
             $applyMethod->getMethodName(),
             $applyMethod->getParameterConverters(),

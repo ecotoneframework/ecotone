@@ -6,11 +6,14 @@ use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessagePoller;
+use Ecotone\Messaging\Config\Container\MessagingContainerBuilder;
 use Ecotone\Messaging\Endpoint\ConsumerLifecycle;
 use Ecotone\Messaging\Endpoint\EndpointRunner;
 use Ecotone\Messaging\Endpoint\Interceptor\PcntlTerminationListener;
 use Ecotone\Messaging\Endpoint\PollingConsumer\MessagePoller\ReceivedMessage;
+use Ecotone\Messaging\Endpoint\PollingConsumer\MessagePoller\WaitingAfterEmptyReceives;
 use Ecotone\Messaging\Gateway\MessagingEntrypointService;
 use Ecotone\Messaging\Handler\ExpressionEvaluationService;
 use Ecotone\Messaging\Handler\Logger\LoggingGateway;
@@ -18,7 +21,6 @@ use Ecotone\Messaging\Handler\NonProxyGateway;
 use Ecotone\Messaging\Scheduling\CronTrigger;
 use Ecotone\Messaging\Scheduling\PeriodicTrigger;
 use Ecotone\Messaging\Scheduling\SyncTaskScheduler;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\MessageHandling\MetadataPropagator\MessageHeadersPropagatorInterceptor;
 
 /**
@@ -42,6 +44,7 @@ class InterceptedConsumerRunner implements EndpointRunner
         private bool $drainsAQueue,
         private array $streamsConsumed,
         private array $handlersHandlingOneMessageAtATime,
+        private bool $waitsWhenIdle,
     ) {
     }
 
@@ -90,7 +93,7 @@ class InterceptedConsumerRunner implements EndpointRunner
             SyncTaskScheduler::createWithEmptyTriggerContext($this->clock, $pollingMetadata),
             $trigger,
             new PollToGatewayTaskExecutor(
-                messagePoller: new InterceptedMessagePoller($this->messagePoller, $interceptors, $this->drainsAQueue),
+                messagePoller: new InterceptedMessagePoller($this->waitingWhenIdle($pollingMetadata), $interceptors, $this->drainsAQueue),
                 gateway: $interceptedGateway,
                 messagingEntrypoint: $this->messagingEntrypoint,
                 asyncHandlerAnnotationRegistry: $this->asyncHandlerAnnotationRegistry,
@@ -111,6 +114,19 @@ class InterceptedConsumerRunner implements EndpointRunner
         } else {
             return $interceptedConsumer;
         }
+    }
+
+    private function waitingWhenIdle(PollingMetadata $pollingMetadata): MessagePoller
+    {
+        $pollsContinuously = ! $pollingMetadata->finishWhenNoMessages
+            && ! $pollingMetadata->hasCronExpression()
+            && ! $pollingMetadata->hasFixedRateExpression()
+            && $pollingMetadata->cron === ''
+            && $pollingMetadata->fixedRateInMilliseconds === MessagingContainerBuilder::CONTINUOUS_POLLING_FIXED_RATE_IN_MILLISECONDS;
+
+        return $this->waitsWhenIdle && $pollsContinuously
+            ? new WaitingAfterEmptyReceives($this->messagePoller, $this->clock)
+            : $this->messagePoller;
     }
 
     private function createTrigger(PollingMetadata $pollingMetadata)

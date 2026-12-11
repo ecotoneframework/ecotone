@@ -42,8 +42,9 @@ class InMemoryReferenceSearchService implements ReferenceSearchService
         }
         if (! array_key_exists(ServiceCacheConfiguration::REFERENCE_NAME, $objectsToResolve) && ! self::hasInOriginalReferenceService(ServiceCacheConfiguration::REFERENCE_NAME, $referenceSearchService)) {
             $objectsToResolve[ServiceCacheConfiguration::REFERENCE_NAME] = new ServiceCacheConfiguration(
-                $bootstrapConfiguration->cacheDirectoryPath,
-                false
+                path: $bootstrapConfiguration->cacheDirectoryPath,
+                shouldUseCache: false,
+                rebuiltOnCodeChange: true,
             );
         }
         $this->referenceSearchService = $referenceSearchService;

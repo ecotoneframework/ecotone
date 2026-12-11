@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Ecotone\Messaging\Channel\Collector\Config;
 
+use Ecotone\Api\ExtensionObject\GlobalPollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
+use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Messaging\Channel\HighThroughputPublishingChannelBuilder;
-use Ecotone\Messaging\Channel\PollableChannel\GlobalPollableChannelConfiguration;
-use Ecotone\Messaging\Channel\PollableChannel\PollableChannelConfiguration;
 use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\ExtensionObjectResolver;
 use Ecotone\Modelling\MessageHandling\Distribution\Pulse\PulseFeature;
 
@@ -82,12 +82,12 @@ final class ChannelPulseFeatures
     private static function collectsFor(array $serviceExtensions, string $channelName): bool
     {
         foreach (ExtensionObjectResolver::resolve(PollableChannelConfiguration::class, $serviceExtensions) as $channel) {
-            if ($channel->getChannelName() === $channelName) {
-                return $channel->isCollectorEnabled();
+            if ($channel->channelName === $channelName) {
+                return $channel->collectorEnabled;
             }
         }
 
-        return ExtensionObjectResolver::resolveUnique(GlobalPollableChannelConfiguration::class, $serviceExtensions, GlobalPollableChannelConfiguration::createWithDefaults())->isCollectorEnabled();
+        return ExtensionObjectResolver::resolveUnique(GlobalPollableChannelConfiguration::class, $serviceExtensions, GlobalPollableChannelConfiguration::createWithDefaults())->collectorEnabled;
     }
 
     /**
@@ -97,12 +97,12 @@ final class ChannelPulseFeatures
     {
         $global = ExtensionObjectResolver::resolveUnique(GlobalPollableChannelConfiguration::class, $serviceExtensions, GlobalPollableChannelConfiguration::createWithDefaults());
         $settings = [
-            'Message collector' => PulseFeature::onOff($global->isCollectorEnabled()),
-            'Sending retries' => PulseFeature::retryScheduleOf($global->getRetryTemplate()),
-            'Error channel for failed sends' => $global->getErrorChannelName() ?? 'none',
+            'Message collector' => PulseFeature::onOff($global->collectorEnabled),
+            'Sending retries' => PulseFeature::retryScheduleOf($global->retryTemplate),
+            'Error channel for failed sends' => $global->errorChannelName ?? 'none',
         ];
         foreach (ExtensionObjectResolver::resolve(PollableChannelConfiguration::class, $serviceExtensions) as $channel) {
-            $settings['Channel ' . $channel->getChannelName()] = sprintf('collector %s, %s, failed sends to %s', PulseFeature::onOff($channel->isCollectorEnabled()), PulseFeature::retryScheduleOf($channel->getRetryTemplate()), $channel->getErrorChannelName() ?? 'nowhere');
+            $settings['Channel ' . $channel->channelName] = sprintf('collector %s, %s, failed sends to %s', PulseFeature::onOff($channel->collectorEnabled), PulseFeature::retryScheduleOf($channel->retryTemplate), $channel->errorChannelName ?? 'nowhere');
         }
 
         return new PulseFeature(
@@ -111,10 +111,10 @@ final class ChannelPulseFeatures
             enabled: true,
             settings: $settings,
             handlers: [],
-            hint: ($global->isCollectorEnabled()
+            hint: ($global->collectorEnabled
                 ? 'Messages for asynchronous channels are collected and sent only once the handler that produced them has finished, just before its transaction commits, so a failed handler sends none of them. On a database channel in the same transaction they become visible only when it commits; a broker channel receives them just before the commit, so its consumer may read one before the data is committed.'
                 : 'Messages for asynchronous channels are sent at once, while the handler is still running, so a handler that fails afterwards has already sent them.')
-                . sprintf(' A send that fails is retried: %s%s.', PulseFeature::retryScheduleOf($global->getRetryTemplate()), $global->getErrorChannelName() === null ? ', then the failure reaches the sender' : ", then the message goes to error channel '" . $global->getErrorChannelName() . "'")
+                . sprintf(' A send that fails is retried: %s%s.', PulseFeature::retryScheduleOf($global->retryTemplate), $global->errorChannelName === null ? ', then the failure reaches the sender' : ", then the message goes to error channel '" . $global->errorChannelName . "'")
                 . ' A channel listed here has its own configuration instead.',
             configuration: 'GlobalPollableChannelConfiguration::createWithDefaults()->withCollector(true)',
         );

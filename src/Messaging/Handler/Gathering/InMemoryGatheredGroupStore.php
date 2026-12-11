@@ -9,8 +9,8 @@ use Ecotone\Api\Messaging\CollectedReleaseReason;
 use Ecotone\Api\Messaging\ConcurrencyException;
 use Ecotone\Api\Messaging\GatheredReleaseReason;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Throwable;
 
 /**
@@ -222,7 +222,7 @@ final class InMemoryGatheredGroupStore implements GatheredGroupStore
         $this->groups[$groupId]['closedAt'] = $this->clock->now()->unixTime()->inMilliseconds();
     }
 
-    public function cleanupClosedGroups(int $closedAtOrBefore): void
+    public function removeExpiredGroups(int $closedAtOrBefore): void
     {
         $this->groups = array_filter($this->groups, static fn (array $group): bool => $group['state'] === 'open' || $group['closedAt'] > $closedAtOrBefore);
     }

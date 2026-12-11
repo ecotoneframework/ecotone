@@ -15,7 +15,7 @@ class Priority extends AddHeader
 {
     public const DEFAULT_PRIORITY = 1;
 
-    public function __construct(int $number = self::DEFAULT_PRIORITY)
+    public function __construct(int $number = self::DEFAULT_PRIORITY, public readonly bool $overrideValueFromMetadata = false)
     {
         parent::__construct(MessageHeaders::PRIORITY, $number);
     }

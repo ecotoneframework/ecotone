@@ -23,7 +23,7 @@ class Delayed extends AddHeader
     public function __construct(
         int|Duration|DateTimeInterface|null $time = null,
         string|Closure|null $expression = null,
-        private readonly bool $shouldReplaceExistingHeader = true,
+        public readonly bool $overrideValueFromMetadata = false,
         int $milliseconds = 0,
         int $seconds = 0,
         int $minutes = 0,
@@ -37,10 +37,5 @@ class Delayed extends AddHeader
         }
 
         parent::__construct(MessageHeaders::DELIVERY_DELAY, $time, $expression);
-    }
-
-    public function shouldReplaceExistingHeader(): bool
-    {
-        return $this->shouldReplaceExistingHeader;
     }
 }

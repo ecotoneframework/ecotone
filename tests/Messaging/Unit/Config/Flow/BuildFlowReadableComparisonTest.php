@@ -104,8 +104,8 @@ final class BuildFlowReadableComparisonTest extends TestCase
 
         self::assertContains('endpoint:orders.rebuild', $drawn);
         self::assertContains('channel:rebuild', $drawn);
-        self::assertNotContains('endpoint:ecotone.gathering.cleanup', $drawn);
-        self::assertContains('endpoint:ecotone.gathering.cleanup', $group['registeredOffThePath']['added']);
+        self::assertNotContains('endpoint:ecotone.gathering.remove_expired_groups', $drawn);
+        self::assertContains('endpoint:ecotone.gathering.remove_expired_groups', $group['registeredOffThePath']['added']);
         self::assertSame([], $group['registeredOffThePath']['removed']);
         self::assertSame([], array_values(array_filter($drawn, fn (string $id): bool => str_contains($id, 'gathering'))));
     }

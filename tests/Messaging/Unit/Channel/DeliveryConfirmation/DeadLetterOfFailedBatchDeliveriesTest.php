@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Test\Ecotone\Messaging\Unit\Channel\DeliveryConfirmation;
 
+use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\RetryTemplateBuilder;
 use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
 use Ecotone\Api\Lite\EcotoneLite;
@@ -11,7 +12,6 @@ use Ecotone\Api\Messaging\BatchMessage;
 use Ecotone\Api\Messaging\Message;
 use Ecotone\Api\Messaging\PollableChannel;
 use Ecotone\Messaging\Channel\MessageChannelInterceptorAdapter;
-use Ecotone\Messaging\Channel\PollableChannel\PollableChannelConfiguration;
 use Ecotone\Test\ChannelTestSupport;
 use Ecotone\Test\StaticMessageBuilder;
 use PHPUnit\Framework\TestCase;
@@ -53,7 +53,7 @@ final class DeadLetterOfFailedBatchDeliveriesTest extends TestCase
             [],
             [new OrderService($operationsLog), new AsyncOrderSubscriber(), OperationsLog::class => $operationsLog],
             extensionObjects: [
-                PollableChannelConfiguration::create('async_orders', RetryTemplateBuilder::fixedBackOff(1)->maxRetries(1)->build())->withErrorChannel('dead_letters'),
+                PollableChannelConfiguration::create('async_orders', RetryTemplateBuilder::fixedBackOff(1)->maxRetries(1))->withErrorChannel('dead_letters'),
                 InMemoryHighThroughputPublishingChannelBuilder::create('async_orders'),
                 SimpleMessageChannelBuilder::createQueueChannel('dead_letters'),
             ],
@@ -81,7 +81,7 @@ final class DeadLetterOfFailedBatchDeliveriesTest extends TestCase
             [],
             [new OrderService($operationsLog), OperationsLog::class => $operationsLog],
             extensionObjects: [
-                PollableChannelConfiguration::create('async_orders', RetryTemplateBuilder::fixedBackOff(1)->maxRetries(1)->build())->withErrorChannel('dead_letters'),
+                PollableChannelConfiguration::create('async_orders', RetryTemplateBuilder::fixedBackOff(1)->maxRetries(1))->withErrorChannel('dead_letters'),
                 InMemoryHighThroughputPublishingChannelBuilder::create('async_orders'),
                 SimpleMessageChannelBuilder::createQueueChannel('dead_letters'),
             ],

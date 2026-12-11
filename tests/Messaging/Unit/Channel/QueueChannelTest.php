@@ -2,12 +2,14 @@
 
 namespace Test\Ecotone\Messaging\Unit\Channel;
 
+use DateTimeImmutable;
 use Ecotone\Api\Attribute\Asynchronous;
 use Ecotone\Api\Attribute\CommandHandler;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\FinalFailureStrategy;
 use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
 use Ecotone\Api\Lite\EcotoneLite;
+use Ecotone\Api\Scheduling\Duration;
 use Ecotone\Test\ChannelTestSupport;
 use Exception;
 use InvalidArgumentException;
@@ -70,6 +72,30 @@ class QueueChannelTest extends TestCase
 
         $ecotoneLite
             ->sendCommandWithRouting('call.service', 'fail_1')
+            ->sendCommandWithRouting('call.service', 'success_1')
+            ->run('async', ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 10, executionTimeLimitInMilliseconds: 1000000, stopOnError: false));
+
+        $this->assertEquals(['fail_1', 'success_1', 'fail_1'], $failureService->messages);
+    }
+
+    public function test_a_message_resent_on_failure_is_handled_after_a_message_sent_a_second_later(): void
+    {
+        $failureService = $this->getFailureService();
+
+        $ecotoneLite = EcotoneLite::bootstrapFlowTesting(
+            classesToResolve: [],
+            containerOrAvailableServices: [$failureService],
+            extensionObjects: [
+                \Ecotone\Api\ExtensionObject\InstantRetryConfiguration::createWithDefaults()->withAsynchronousEndpointsRetry(false),
+                SimpleMessageChannelBuilder::createQueueChannel('async', finalFailureStrategy: FinalFailureStrategy::RESEND),
+            ],
+            enabledModules: [],
+            initialTime: new DateTimeImmutable('2026-01-01 12:00:00'),
+        );
+
+        $ecotoneLite
+            ->sendCommandWithRouting('call.service', 'fail_1')
+            ->advanceTimeBy(Duration::seconds(1))
             ->sendCommandWithRouting('call.service', 'success_1')
             ->run('async', ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 10, executionTimeLimitInMilliseconds: 1000000, stopOnError: false));
 

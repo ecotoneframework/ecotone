@@ -26,8 +26,10 @@ use Ecotone\Api\ExtensionObject\DistributedServiceMap;
 use Ecotone\Api\ExtensionObject\ErrorHandlerConfiguration;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\FinalFailureStrategy;
+use Ecotone\Api\ExtensionObject\GlobalPollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\InstantRetryConfiguration;
 use Ecotone\Api\ExtensionObject\MediaType;
+use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\ExtensionObject\RetryTemplateBuilder;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
@@ -36,8 +38,6 @@ use Ecotone\Api\Gateway\CommandBus;
 use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Api\Pulse\PulseConfiguration;
-use Ecotone\Messaging\Channel\PollableChannel\GlobalPollableChannelConfiguration;
-use Ecotone\Messaging\Channel\PollableChannel\PollableChannelConfiguration;
 use Ecotone\Test\LicenceTesting;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -247,10 +247,10 @@ final class PulseFeaturesTest extends TestCase
             SimpleMessageChannelBuilder::createQueueChannel('many'),
             SimpleMessageChannelBuilder::createQueueChannel('capped'),
             SimpleMessageChannelBuilder::createQueueChannel('never'),
-            GlobalPollableChannelConfiguration::create(RetryTemplateBuilder::exponentialBackOff(10, 2)->build()),
-            PollableChannelConfiguration::create('instant', RetryTemplateBuilder::fixedBackOff(0)->build()),
-            PollableChannelConfiguration::create('many', RetryTemplateBuilder::exponentialBackOff(10, 2)->maxRetries(7)->build()),
-            PollableChannelConfiguration::create('capped', RetryTemplateBuilder::exponentialBackOffWithMaxDelay(10, 2, 50)->build()),
+            GlobalPollableChannelConfiguration::create(RetryTemplateBuilder::exponentialBackOff(10, 2)),
+            PollableChannelConfiguration::create('instant', RetryTemplateBuilder::fixedBackOff(0)),
+            PollableChannelConfiguration::create('many', RetryTemplateBuilder::exponentialBackOff(10, 2)->maxRetries(7)),
+            PollableChannelConfiguration::create('capped', RetryTemplateBuilder::exponentialBackOffWithMaxDelay(10, 2, 50)),
             PollableChannelConfiguration::neverRetry('never'),
         ])['Resilient sending'];
 

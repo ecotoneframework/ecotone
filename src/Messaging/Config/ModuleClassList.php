@@ -33,6 +33,7 @@ use Ecotone\JMSConverter\Configuration\JMSConverterConfigurationModule;
 use Ecotone\Kafka\Configuration\KafkaModule;
 use Ecotone\Laravel\Config\LaravelConnectionModule;
 use Ecotone\Lite\Test\Configuration\EcotoneTestSupportModule;
+use Ecotone\Mcp\McpModule;
 use Ecotone\Messaging\Channel\Collector\Config\CollectorModule;
 use Ecotone\Messaging\Channel\Coroutine\CoroutineMessageChannelModule;
 use Ecotone\Messaging\Channel\DeliveryConfirmation\Config\DeliveryConfirmationModule;
@@ -153,6 +154,7 @@ class ModuleClassList
         PollableChannelSendRetriesModule::class,
         InMemoryQueueAcknowledgeModule::class,
         MessageFlowModule::class,
+        McpModule::class,
 
         /** Attribute based configurations */
         MessageHeadersPropagatorInterceptor::class,

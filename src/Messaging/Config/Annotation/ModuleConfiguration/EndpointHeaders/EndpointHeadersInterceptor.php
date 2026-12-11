@@ -58,7 +58,7 @@ class EndpointHeadersInterceptor implements DefinedObject
         if ($contentType) {
             /** @var ContentType $contentTypeAttribute */
             $contentTypeAttribute = $contentType->getAttribute();
-            if ($contentTypeAttribute->shouldReplaceExistingHeader() || ! $isContentTypeHeaderExists) {
+            if ($contentTypeAttribute->overrideValueFromMetadata || ! $isContentTypeHeaderExists) {
                 $metadata[MessageHeaders::CONTENT_TYPE] = $contentTypeAttribute->headerValue;
             } else {
                 $metadata[MessageHeaders::CONTENT_TYPE] = $message->getHeaders()->get(MessageHeaders::CONTENT_TYPE);
@@ -68,7 +68,7 @@ class EndpointHeadersInterceptor implements DefinedObject
         /** @var Delayed|null $delayedAttribute */
         $delayedAttribute = $delayed?->getAttribute();
         $isDeliveryDelayHeaderExists = $message->getHeaders()->containsKey(MessageHeaders::DELIVERY_DELAY);
-        if ($delayedAttribute && ($delayedAttribute->shouldReplaceExistingHeader() || ! $isDeliveryDelayHeaderExists)) {
+        if ($delayedAttribute && ($delayedAttribute->overrideValueFromMetadata || ! $isDeliveryDelayHeaderExists)) {
             $metadata[MessageHeaders::DELIVERY_DELAY] = $this->headerValueOf($delayed, $message);
 
             if (is_string($metadata[MessageHeaders::DELIVERY_DELAY])) {
@@ -87,14 +87,19 @@ class EndpointHeadersInterceptor implements DefinedObject
             $metadata[MessageHeaders::DELIVERY_DELAY] = $message->getHeaders()->get(MessageHeaders::DELIVERY_DELAY);
         }
 
-        if ($priority) {
+        /** @var Priority|null $priorityAttribute */
+        $priorityAttribute = $priority?->getAttribute();
+        $isPriorityHeaderExists = $message->getHeaders()->containsKey(MessageHeaders::PRIORITY);
+        if ($priorityAttribute && ($priorityAttribute->overrideValueFromMetadata || ! $isPriorityHeaderExists)) {
             $metadata[MessageHeaders::PRIORITY] = $this->headerValueOf($priority, $message);
+        } elseif ($isPriorityHeaderExists) {
+            $metadata[MessageHeaders::PRIORITY] = $message->getHeaders()->get(MessageHeaders::PRIORITY);
         }
 
         /** @var TimeToLive|null $timeToLiveAttribute */
         $timeToLiveAttribute = $timeToLive?->getAttribute();
         $isTtlHeaderExists = $message->getHeaders()->containsKey(MessageHeaders::TIME_TO_LIVE);
-        if ($timeToLiveAttribute && ($timeToLiveAttribute->shouldReplaceExistingHeader() || ! $isTtlHeaderExists)) {
+        if ($timeToLiveAttribute && ($timeToLiveAttribute->overrideValueFromMetadata || ! $isTtlHeaderExists)) {
             $metadata[MessageHeaders::TIME_TO_LIVE] = $this->headerValueOf($timeToLive, $message);
 
             $type = Type::createFromVariable($metadata[MessageHeaders::TIME_TO_LIVE]);

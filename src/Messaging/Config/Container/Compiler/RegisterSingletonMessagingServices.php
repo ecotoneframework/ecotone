@@ -5,6 +5,7 @@ namespace Ecotone\Messaging\Config\Container\Compiler;
 use Ecotone\Api\Console\ConsoleWriter;
 use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Api\Messaging\ConfiguredMessagingSystem;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\EventSourcing\Mapping\EventMapper;
 use Ecotone\Messaging\Channel\DeliveryConfirmation\PendingDeliveryRegistry;
 use Ecotone\Messaging\Config\BootstrapConfiguration;
@@ -32,7 +33,6 @@ use Ecotone\Messaging\Handler\SymfonyExpressionEvaluationAdapter;
 use Ecotone\Messaging\NullableMessageChannel;
 use Ecotone\Messaging\Scheduling\Clock;
 use Ecotone\Messaging\Scheduling\NativeClock;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 

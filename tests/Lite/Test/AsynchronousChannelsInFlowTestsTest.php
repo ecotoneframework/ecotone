@@ -76,16 +76,16 @@ final class AsynchronousChannelsInFlowTestsTest extends TestCase
                 $this->expired[] = $orderId;
             }
         };
-        $ecotone = EcotoneLite::bootstrapFlowTesting(
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('has #[Delayed], but message channel `async` does not delay messages');
+
+        EcotoneLite::bootstrapFlowTesting(
             [],
             [$handler],
             extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('async', delayable:false)],
             enabledModules: [],
         );
-
-        $ecotone->publishEventWithRouting('order.placed', 'order-1')->run('async');
-
-        $this->assertSame(['order-1'], $handler->expired);
     }
 
     public function test_application_bootstrap_still_requires_the_asynchronous_channel_to_be_configured(): void
@@ -93,7 +93,7 @@ final class AsynchronousChannelsInFlowTestsTest extends TestCase
         $handler = $this->notificationHandler();
 
         $this->expectException(ConfigurationException::class);
-        $this->expectExceptionMessage('Registered asynchronous endpoint `notifyAboutOrder`, however channel configuration for `notifications` was not provided.');
+        $this->expectExceptionMessage("Registered asynchronous endpoint `notifyAboutOrder`, however channel configuration for `notifications` was not provided. Register it with SimpleMessageChannelBuilder::createQueueChannel('notifications') from a #[ServiceContext] method, or in the extensionObjects: argument of EcotoneLite::bootstrap().");
 
         EcotoneLite::bootstrap(
             [],

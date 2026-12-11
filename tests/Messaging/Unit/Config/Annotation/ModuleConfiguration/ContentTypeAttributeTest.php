@@ -89,7 +89,7 @@ final class ContentTypeAttributeTest extends TestCase
         $orderService = new class () {
             public ?array $order = null;
 
-            #[ContentType('application/json', replaceIfExists: true)]
+            #[ContentType('application/json', overrideValueFromMetadata: true)]
             #[Asynchronous('async')]
             #[CommandHandler('order.place', endpointId: 'orderPlaceEndpoint')]
             public function place(array $order): void

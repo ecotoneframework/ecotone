@@ -13,7 +13,6 @@ use Ecotone\Api\Attribute\EventHandler;
 use Ecotone\Api\Attribute\InternalHandler;
 use Ecotone\Api\Attribute\MessageGateway;
 use Ecotone\Api\Attribute\ModuleAnnotation;
-use Ecotone\Api\Attribute\Priority;
 use Ecotone\Api\Attribute\TimeToLive;
 use Ecotone\Api\ExtensionObject\CoroutineMessageChannelBuilder;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
@@ -183,7 +182,7 @@ final class CoroutineMessageChannelModule extends NoExternalConfigurationModule 
     {
         foreach ($handlers as [$handler, $channels]) {
             $interface = $registry->getFor($handler->getClassName(), $handler->getMethodName());
-            foreach ([Priority::class => ['Priority', 'messages are handled in FIFO order.'], TimeToLive::class => ['TimeToLive', 'messages in this queue do not expire.']] as $attributeClass => [$attribute, $reason]) {
+            foreach ([TimeToLive::class => ['TimeToLive', 'messages in this queue do not expire.']] as $attributeClass => [$attribute, $reason]) {
                 if ($interface->hasAnnotation($attributeClass)) {
                     $channel = reset($channels);
                     $class = $handler->getClassName();

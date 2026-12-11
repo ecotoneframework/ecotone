@@ -70,7 +70,7 @@ final class HighThroughputPublishingReliabilityTest extends TestCase
             [FakeTransactionModule::class],
             [new OrderService($operationsLog), new AsyncOrderSubscriber(), OperationsLog::class => $operationsLog],
             extensionObjects: [
-                \Ecotone\Messaging\Channel\PollableChannel\GlobalPollableChannelConfiguration::createWithDefaults()->withErrorChannel('failure_channel'),
+                \Ecotone\Api\ExtensionObject\GlobalPollableChannelConfiguration::createWithDefaults()->withErrorChannel('failure_channel'),
                 InMemoryHighThroughputPublishingChannelBuilder::create('async_orders'),
                 InMemoryHighThroughputPublishingChannelBuilder::create('failure_channel'),
             ],

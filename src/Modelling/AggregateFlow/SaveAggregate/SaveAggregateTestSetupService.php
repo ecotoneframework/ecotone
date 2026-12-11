@@ -6,6 +6,7 @@ namespace Ecotone\Modelling\AggregateFlow\SaveAggregate;
 
 use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\EventSourcing\Mapping\EventMapper;
 use Ecotone\Messaging\Conversion\ConversionService;
 use Ecotone\Messaging\Handler\Enricher\PropertyReaderAccessor;
@@ -13,10 +14,10 @@ use Ecotone\Messaging\Handler\MessageProcessor;
 use Ecotone\Messaging\Handler\Type;
 use Ecotone\Messaging\MessageConverter\HeaderMapper;
 use Ecotone\Messaging\Support\FrameworkHeaders;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\AggregateFlow\SaveAggregate\AggregateResolver\AggregateDefinitionRegistry;
 use Ecotone\Modelling\AggregateFlow\SaveAggregate\AggregateResolver\ResolvedAggregate;
 use Ecotone\Modelling\AggregateMessage;
+use Ecotone\Modelling\EventSourcingExecutor\GroupedEventSourcingExecutor;
 use Ecotone\Modelling\Repository\AggregateRepository;
 
 /**
@@ -33,6 +34,7 @@ final class SaveAggregateTestSetupService implements MessageProcessor
         private AggregateRepository $aggregateRepository,
         private EcotoneClockInterface $clock,
         private MessageBuilder $messageBuilder,
+        private GroupedEventSourcingExecutor $eventSourcingExecutor,
     ) {
     }
 
@@ -64,14 +66,6 @@ final class SaveAggregateTestSetupService implements MessageProcessor
         $calledAggregateInstance = $message->getHeaders()->containsKey(AggregateMessage::TEST_SETUP_AGGREGATE_INSTANCE) ? $message->getHeaders()->get(AggregateMessage::TEST_SETUP_AGGREGATE_INSTANCE) : null;
         $versionBeforeHandling = $message->getHeaders()->containsKey(AggregateMessage::TEST_SETUP_AGGREGATE_VERSION) ? $message->getHeaders()->get(AggregateMessage::TEST_SETUP_AGGREGATE_VERSION) : 0;
 
-        $identifiers = SaveAggregateServiceTemplate::getAggregateIds(
-            $this->propertyReaderAccessor,
-            $message->getHeaders()->headers(),
-            $calledAggregateInstance,
-            $aggregateDefinition,
-            $aggregateDefinition->isEventSourced(),
-        );
-
         $events = SaveAggregateServiceTemplate::buildEcotoneEvents(
             $this->resolveEvents($message),
             $aggregateDefinition->getDefinition()->getClassName(),
@@ -88,6 +82,16 @@ final class SaveAggregateTestSetupService implements MessageProcessor
             $this->clock,
         );
 
+        $aggregateInstance = $calledAggregateInstance ?? $this->eventSourcingExecutor->fillFor(aggregateClassName: $aggregateDefinition->getClassName(), aggregateInstance: null, events: $events);
+
+        $identifiers = SaveAggregateServiceTemplate::getAggregateIds(
+            $this->propertyReaderAccessor,
+            $message->getHeaders()->headers(),
+            $aggregateInstance,
+            $aggregateDefinition,
+            $aggregateDefinition->isEventSourced(),
+        );
+
         $enrichedEvents = SaveAggregateServiceTemplate::enrichAggregateEvents(
             events: $events,
             versionBeforeHandling: (int) $versionBeforeHandling,
@@ -98,7 +102,7 @@ final class SaveAggregateTestSetupService implements MessageProcessor
         return new ResolvedAggregate(
             aggregateClassDefinition: $aggregateDefinition,
             isNewInstance: true,
-            aggregateInstance: $calledAggregateInstance,
+            aggregateInstance: $aggregateInstance,
             versionBeforeHandling: $versionBeforeHandling,
             identifiers: $identifiers,
             events: $enrichedEvents,

@@ -12,5 +12,5 @@ use Ecotone\Modelling\ApplyMethod;
  */
 interface AggregateMethodInvoker
 {
-    public function executeMethod(mixed $aggregate, ApplyMethod $applyMethod, Message $message): void;
+    public function executeMethod(mixed $aggregate, ApplyMethod $applyMethod, Message $message): mixed;
 }

@@ -1,11 +1,12 @@
 <?php
 
-namespace Ecotone\Messaging\Store\Document;
+namespace Ecotone\Api\Messaging;
 
 use function array_map;
 
 use Ecotone\Api\Gateway\DocumentStore;
-use Ecotone\Api\Messaging\ConcurrencyException;
+use Ecotone\Messaging\Store\Document\DocumentException;
+use Ecotone\Messaging\Store\Document\DocumentNotFound;
 
 use function json_decode;
 

@@ -12,6 +12,7 @@ use Ecotone\Api\Attribute\Asynchronous;
 use Ecotone\Api\Attribute\ModuleAnnotation;
 use Ecotone\Api\Attribute\PropagateHeaders;
 use Ecotone\Api\Attribute\WithoutDatabaseTransaction;
+use Ecotone\Api\Attribute\WithoutDeduplication;
 use Ecotone\Api\Attribute\WithoutMessageCollector;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
@@ -185,7 +186,7 @@ final class ProjectingModule implements AnnotationModule
             if ($asyncAttribute !== null) {
                 $endpointAnnotations = [...$asyncAttribute->asynchronousExecution, new ManagesOwnTransaction()];
                 if ($messagingConfiguration->isRunningForEnterpriseLicence()) {
-                    $endpointAnnotations = array_merge($endpointAnnotations, [new WithoutDatabaseTransaction(), new WithoutMessageCollector()]);
+                    $endpointAnnotations = array_merge($endpointAnnotations, [new WithoutDatabaseTransaction(), new WithoutDeduplication(), new WithoutMessageCollector()]);
                 }
                 $triggerEndpointAnnotations[] = AttributeDefinition::fromObject(new Asynchronous(
                     $asyncAttribute->getChannelName(),

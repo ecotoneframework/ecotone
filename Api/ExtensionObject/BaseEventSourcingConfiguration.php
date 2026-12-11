@@ -1,6 +1,6 @@
 <?php
 
-namespace Ecotone\Modelling;
+namespace Ecotone\Api\ExtensionObject;
 
 use Ecotone\Api\Gateway\DocumentStore;
 use Ecotone\Messaging\Config\Container\DefinedObject;

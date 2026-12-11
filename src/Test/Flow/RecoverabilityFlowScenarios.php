@@ -6,6 +6,7 @@ namespace Ecotone\Test\Flow;
 
 use Ecotone\Api\Attribute\Asynchronous;
 use Ecotone\Api\Attribute\CommandHandler;
+use Ecotone\Api\Attribute\Delayed;
 use Ecotone\Api\ExtensionObject\ErrorHandlerConfiguration;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\FinalFailureStrategy;
@@ -33,6 +34,7 @@ final class RecoverabilityFlowScenarios
     {
         return [
             self::delayedMessageConsumedOnceItsDelayPassed(),
+            self::delayPassedInMetadataWinsOverDelayedAttribute(),
             self::failureRetriedWithDelayThenSentToDeadLetter(),
             self::commandBusRetriesInstantlyUntilTheHandlerSucceeds(),
             self::failedMessageIgnoredByItsChannel(),
@@ -44,6 +46,40 @@ final class RecoverabilityFlowScenarios
         $orders = self::asynchronousOrders();
 
         return new FlowScenario('delayed message is consumed once its delay passed', [$orders::class], [$orders], [SimpleMessageChannelBuilder::createQueueChannel('orders')], [
+            FlowStage::when(fn (FlowTestSupport $ecotone, array $metadata) => $ecotone->sendCommandWithRouting('order.place', '1', metadata: [...$metadata, MessageHeaders::DELIVERY_DELAY => 60000]))
+                ->expect(self::queued())
+                ->withNoOtherSpans()
+                ->leavingWorkPending(),
+            FlowStage::when(fn (FlowTestSupport $ecotone) => $ecotone->run('orders', ExecutionPollingMetadata::createWithFinishWhenNoMessages()))
+                ->expectNoSpanNamed('receive orders')
+                ->withNoOtherSpans()
+                ->leavingWorkPending(),
+            FlowStage::when(function (FlowTestSupport $ecotone): void {
+                $ecotone->advanceTimeBy(Duration::minutes(2));
+                $ecotone->run('orders', ExecutionPollingMetadata::createWithFinishWhenNoMessages());
+            })
+                ->expect(
+                    ExpectedSpan::named('send orders')->containing(
+                        ExpectedSpan::named('receive orders')->withStatus(SpanStatus::Ok)->containing(
+                            ExpectedSpan::named('process class@anonymous::place')->withAttributes([SpanAttribute::ENDPOINT_ID => 'order.placing']),
+                        ),
+                    ),
+                ),
+        ]);
+    }
+
+    private static function delayPassedInMetadataWinsOverDelayedAttribute(): FlowScenario
+    {
+        $orders = new class () {
+            #[Delayed(hours: 1)]
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'order.placing')]
+            public function place(string $orderId): void
+            {
+            }
+        };
+
+        return new FlowScenario(name: 'delay passed in metadata wins over the delayed attribute', classesToResolve: [$orders::class], services: [$orders], extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')], stages: [
             FlowStage::when(fn (FlowTestSupport $ecotone, array $metadata) => $ecotone->sendCommandWithRouting('order.place', '1', metadata: [...$metadata, MessageHeaders::DELIVERY_DELAY => 60000]))
                 ->expect(self::queued())
                 ->withNoOtherSpans()

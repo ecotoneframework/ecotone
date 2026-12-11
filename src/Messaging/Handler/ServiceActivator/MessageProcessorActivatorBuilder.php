@@ -2,6 +2,7 @@
 
 namespace Ecotone\Messaging\Handler\ServiceActivator;
 
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Config\ConfigurationException;
 use Ecotone\Messaging\Config\Container\ChannelReference;
 use Ecotone\Messaging\Config\Container\CompilableBuilder;
@@ -24,7 +25,6 @@ use Ecotone\Messaging\Handler\Processor\InterceptedMessageProcessorBuilder;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\MethodInvokerBuilder;
 use Ecotone\Messaging\Handler\RequestReplyProducer;
 use Ecotone\Messaging\Support\Assert;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 use function get_class;
 use function is_string;

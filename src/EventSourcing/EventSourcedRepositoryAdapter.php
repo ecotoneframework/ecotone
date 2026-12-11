@@ -7,17 +7,17 @@ declare(strict_types=1);
 
 namespace Ecotone\EventSourcing;
 
+use Ecotone\Api\ExtensionObject\BaseEventSourcingConfiguration;
 use Ecotone\Api\Gateway\DocumentStore;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Modelling\EventSourcedRepository;
 use Ecotone\Messaging\Handler\Enricher\PropertyEditorAccessor;
 use Ecotone\Messaging\Handler\Enricher\PropertyPath;
 use Ecotone\Messaging\Handler\Enricher\PropertyReaderAccessor;
 use Ecotone\Messaging\Store\Document\DocumentException;
 use Ecotone\Messaging\Support\Assert;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\AggregateFlow\SaveAggregate\AggregateResolver\AggregateDefinitionRegistry;
 use Ecotone\Modelling\AggregateFlow\SaveAggregate\AggregateResolver\ResolvedAggregate;
-use Ecotone\Modelling\BaseEventSourcingConfiguration;
 use Ecotone\Modelling\EventSourcingExecutor\GroupedEventSourcingExecutor;
 use Ecotone\Modelling\Repository\AggregateRepository;
 
@@ -76,8 +76,12 @@ class EventSourcedRepositoryAdapter implements AggregateRepository
                 }
 
                 if ($aggregate !== null && $aggregate::class === $aggregateClassName) {
-                    $aggregateVersion = $this->getAggregateVersion($aggregate);
-                    Assert::isTrue($aggregateVersion > 0, sprintf('Serialization for snapshot of %s is set incorrectly, it does not serialize aggregate version', $aggregate::class));
+                    $aggregateVersion = $this->versionStoredBesideSnapshot($documentStore, $aggregateClassName, $identifiers) ?? $this->versionKeptInStateOf($aggregate);
+                    Assert::isTrue($aggregateVersion === null || $aggregateVersion > 0, sprintf('Serialization for snapshot of %s is set incorrectly, it does not serialize aggregate version', $aggregate::class));
+                    if ($aggregateVersion === null) {
+                        $this->logger->error("Snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . ' was stored without the version it was taken at. Snapshot ignored to self-heal system.');
+                        $aggregate = null;
+                    }
                 } elseif ($aggregate !== null) {
                     $this->logger->error("Snapshot for aggregate {$aggregateClassName} was found, but it is not instance of {$aggregateClassName}. It is type of " . gettype($aggregate) . '. Snapshot ignored to self-heal system.');
                     $aggregate = null;
@@ -133,7 +137,10 @@ class EventSourcedRepositoryAdapter implements AggregateRepository
                     $documentStore->upsertDocument(
                         self::getSnapshotFoldShapeCollectionName($aggregate->getAggregateClassName()),
                         self::getSnapshotDocumentId($aggregate->getIdentifiers()),
-                        json_encode(['foldShape' => $this->applyMethodExecutor->foldShapeOf($aggregate->getAggregateClassName())]),
+                        json_encode([
+                            'foldShape' => $this->applyMethodExecutor->foldShapeOf($aggregate->getAggregateClassName()),
+                            'version' => $aggregate->getVersionBeforeHandling() + count($aggregate->getEvents()),
+                        ]),
                         DocumentStore::LAST_WRITE_WINS,
                     );
                 }
@@ -171,12 +178,20 @@ class EventSourcedRepositoryAdapter implements AggregateRepository
         return (json_decode($marker, true)['foldShape'] ?? null) === $this->applyMethodExecutor->foldShapeOf($aggregateClassName);
     }
 
-    private function getAggregateVersion(object $aggregate): mixed
+    private function versionStoredBesideSnapshot(DocumentStore $documentStore, string $aggregateClassName, array $identifiers): ?int
     {
-        return (new PropertyReaderAccessor())->getPropertyValue(
-            PropertyPath::createWith($this->aggregateDefinitionRegistry->getFor($aggregate::class)->getAggregateVersionProperty()),
-            $aggregate
-        );
+        $version = json_decode($documentStore->findDocument(self::getSnapshotFoldShapeCollectionName($aggregateClassName), self::getSnapshotDocumentId($identifiers)), true)['version'] ?? null;
+
+        return is_int($version) ? $version : null;
+    }
+
+    private function versionKeptInStateOf(object $aggregate): ?int
+    {
+        $versionProperty = $this->aggregateDefinitionRegistry->getFor($aggregate::class)->getAggregateVersionProperty();
+
+        return $versionProperty === null
+            ? null
+            : (new PropertyReaderAccessor())->getPropertyValue(PropertyPath::createWith($versionProperty), $aggregate);
     }
 
     private static function getSnapshotCollectionName(string $aggregateClassname): string

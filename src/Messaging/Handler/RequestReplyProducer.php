@@ -3,12 +3,12 @@
 namespace Ecotone\Messaging\Handler;
 
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageChannel;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Handler\Gathering\PartCompletion;
 use Ecotone\Messaging\MessageDeliveryException;
 use Ecotone\Messaging\MessageHandler;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Messaging\Support\MessageDescription;
 
 /**

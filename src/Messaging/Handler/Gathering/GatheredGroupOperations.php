@@ -6,9 +6,9 @@ namespace Ecotone\Messaging\Handler\Gathering;
 
 use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Api\Gateway\GatheredGroups;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Handler\ChannelResolver;
 use Ecotone\Messaging\Support\InvalidArgumentException;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Enterprise
@@ -51,9 +51,9 @@ final class GatheredGroupOperations implements GatheredGroups
         $this->store->discard($groupId);
     }
 
-    public function cleanupClosedGroups(): void
+    public function removeExpiredGroups(): void
     {
-        $this->store->cleanupClosedGroups($this->clock->now()->unixTime()->inMilliseconds() - $this->retention);
+        $this->store->removeExpiredGroups($this->clock->now()->unixTime()->inMilliseconds() - $this->retention);
     }
 
     public function listOpenGroups(string $endpointId): array

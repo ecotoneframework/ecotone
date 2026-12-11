@@ -287,7 +287,6 @@ final class FlowTestSupport
                 AggregateMessage::OVERRIDE_AGGREGATE_IDENTIFIER => is_object($identifiers) ? (string)$identifiers : $identifiers,
                 AggregateMessage::TEST_SETUP_AGGREGATE_VERSION => $aggregateVersion,
                 AggregateMessage::TEST_SETUP_AGGREGATE_CLASS => $aggregateClass,
-                AggregateMessage::TEST_SETUP_AGGREGATE_INSTANCE => new $aggregateClass(),
                 AggregateMessage::TEST_SETUP_AGGREGATE_EVENTS => $events,
             ],
             AggregateModule::getRegisterAggregateSaveRepositoryInputChannel($aggregateClass, forTesting: true)

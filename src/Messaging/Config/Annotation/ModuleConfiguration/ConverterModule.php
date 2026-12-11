@@ -20,6 +20,7 @@ use Ecotone\Messaging\Conversion\ConverterReferenceBuilder;
 use Ecotone\Messaging\Conversion\ReferenceServiceConverter;
 use Ecotone\Messaging\Conversion\StaticCallConverter;
 use Ecotone\Messaging\Handler\InterfaceToCallRegistry;
+use Ecotone\Messaging\Handler\Type;
 use Ecotone\Messaging\Support\InvalidArgumentException;
 
 #[ModuleAnnotation]
@@ -45,6 +46,7 @@ final class ConverterModule extends NoExternalConfigurationModule implements Ann
         $registrations = $annotationRegistrationService->findAnnotatedMethods(Converter::class);
 
         $converterBuilders = [];
+        $sourceTypes = [];
 
         foreach ($registrations as $registration) {
             $interfaceToCall     = $interfaceToCallRegistry->getFor($registration->getClassName(), $registration->getMethodName());
@@ -58,21 +60,23 @@ final class ConverterModule extends NoExternalConfigurationModule implements Ann
             if ($interfaceToCall->getReturnType()->isUnionType()) {
                 throw InvalidArgumentException::create("Converter cannot have union type as parameter: {$interfaceToCall}");
             }
-            if ($interfaceToCall->isStaticallyCalled()) {
-                $converterBuilders[] = new Definition(StaticCallConverter::class, [
+            $sourceType = $interfaceToCall->getFirstParameter()->getTypeDescriptor();
+            $converterBuilder = $interfaceToCall->isStaticallyCalled()
+                ? new Definition(StaticCallConverter::class, [
                     $interfaceToCall->getInterfaceName(),
                     $interfaceToCall->getMethodName(),
-                    $interfaceToCall->getFirstParameter()->getTypeDescriptor(),
+                    $sourceType,
                     $interfaceToCall->getReturnType(),
-                ]);
-            } else {
-                $converterBuilders[] = new Definition(ReferenceServiceConverter::class, [
+                ])
+                : new Definition(ReferenceServiceConverter::class, [
                     new Reference(AnnotatedDefinitionReference::getReferenceFor($registration)),
                     $registration->getMethodName(),
-                    $interfaceToCall->getFirstParameter()->getTypeDescriptor(),
+                    $sourceType,
                     $interfaceToCall->getReturnType(),
                 ]);
-            }
+            $position = self::positionBeforeConvertersOfMoreGeneralTypes($sourceType, $sourceTypes);
+            array_splice($converterBuilders, $position, 0, [$converterBuilder]);
+            array_splice($sourceTypes, $position, 0, [$sourceType]);
         }
 
         $registrations = $annotationRegistrationService->findAnnotatedClasses(MediaTypeConverter::class);
@@ -85,8 +89,19 @@ final class ConverterModule extends NoExternalConfigurationModule implements Ann
     }
 
     /**
-     * @inheritDoc
+     * @param Type[] $sourceTypes
      */
+    private static function positionBeforeConvertersOfMoreGeneralTypes(Type $sourceType, array $sourceTypes): int
+    {
+        foreach ($sourceTypes as $position => $registeredSourceType) {
+            if (! $sourceType->equals($registeredSourceType) && $sourceType->isCompatibleWith($registeredSourceType)) {
+                return $position;
+            }
+        }
+
+        return count($sourceTypes);
+    }
+
     /**
      * @inheritDoc
      */

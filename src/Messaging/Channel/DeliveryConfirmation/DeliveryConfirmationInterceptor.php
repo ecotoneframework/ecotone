@@ -8,8 +8,8 @@ use Ecotone\Api\Interceptor\MethodInvocation;
 use Ecotone\Api\Messaging\BatchMessage;
 use Ecotone\Api\Messaging\ConfiguredMessagingSystem;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Handler\Gateway\ErrorChannelService;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Enterprise

@@ -7,7 +7,6 @@ use function array_map;
 use Ecotone\Api\EventSourcing\Event;
 use Ecotone\Messaging\Handler\Type;
 use Ecotone\Messaging\Support\Assert;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\ApplyMethod;
 
 /**
@@ -19,10 +18,8 @@ final class ApplyMethodExecutor
      * @param ApplyMethod[] $applyMethods
      */
     public function __construct(
-        private string $aggregateClassName,
         private array $applyMethods,
-        private AggregateMethodInvoker $aggregateMethodInvoker,
-        private MessageBuilder $messageBuilder,
+        private EventApplier $eventApplier,
     ) {
     }
 
@@ -42,7 +39,7 @@ final class ApplyMethodExecutor
      */
     public function fill(array $events, ?object $existingAggregate): object
     {
-        $aggregate = $existingAggregate ?? (new $this->aggregateClassName());
+        $aggregate = $existingAggregate ?? $this->eventApplier->initialState();
         foreach ($events as $event) {
             $eventPayload = null;
             $metadata = [];
@@ -55,12 +52,9 @@ final class ApplyMethodExecutor
                 $eventPayload = $event;
             }
 
-            $message = $this->messageBuilder->withPayload($eventPayload)
-                ->setMultipleHeaders($metadata)
-                ->build();
             foreach ($this->applyMethods as $applyMethod) {
                 if ($applyMethod->canHandle($eventPayload)) {
-                    $this->aggregateMethodInvoker->executeMethod($aggregate, $applyMethod, $message);
+                    $aggregate = $this->eventApplier->apply(state: $aggregate, applyMethod: $applyMethod, event: $eventPayload, metadata: $metadata);
                 }
             }
         }

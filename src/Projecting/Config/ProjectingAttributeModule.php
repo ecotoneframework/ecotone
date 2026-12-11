@@ -16,6 +16,7 @@ use Ecotone\Api\Attribute\Header;
 use Ecotone\Api\Attribute\ModuleAnnotation;
 use Ecotone\Api\Attribute\NamedEvent;
 use Ecotone\Api\Attribute\Polling;
+use Ecotone\Api\Attribute\WithoutDeduplication;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
 use Ecotone\Api\Projecting\FromAggregateStream;
@@ -39,6 +40,7 @@ use Ecotone\Messaging\Config\Annotation\AnnotatedDefinitionReference;
 use Ecotone\Messaging\Config\Annotation\AnnotationModule;
 use Ecotone\Messaging\Config\Configuration;
 use Ecotone\Messaging\Config\ConfigurationException;
+use Ecotone\Messaging\Config\Container\AttributeDefinition;
 use Ecotone\Messaging\Config\Container\Definition;
 use Ecotone\Messaging\Config\Container\InterfaceToCallReference;
 use Ecotone\Messaging\Config\Container\Reference;
@@ -266,6 +268,7 @@ final class ProjectingAttributeModule implements AnnotationModule
                     $interfaceToCallRegistry->getFor(PollingProjectionChannelAdapter::class, 'execute')
                 )
                     ->withEndpointId($endpointId)
+                    ->withEndpointAnnotations([new AttributeDefinition(WithoutDeduplication::class)])
                     ->withHandlerHandlingOneMessageAtATime(
                         reason: "it runs #[Polling] projection `{$projectionName}`, which projects the events of its streams after the last position it committed: every coroutine would project the same events again at the same time.",
                         wayToHandleMoreAtOnce: self::wayToProjectMoreEventsAtOnce('#[Polling]'),

@@ -24,7 +24,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 {
     public function test_it_loads_dumped_container_from_cache(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $builder = new ContainerBuilder();
         $builder->replace('aService', new Definition(ACachedService::class, ['someName']));
         EcotoneSymfonyContainerFactory::build($builder, $cacheConfiguration);
@@ -37,7 +37,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
     public function test_it_rebuilds_fresh_container_when_cache_files_are_removed_in_same_process(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $builder = new ContainerBuilder();
         $builder->replace('aService', new Definition(ACachedService::class, ['first']));
         EcotoneSymfonyContainerFactory::build($builder, $cacheConfiguration);
@@ -57,7 +57,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
     public function test_it_exposes_config_hash_on_built_and_cache_loaded_container(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $builder = new ContainerBuilder();
         $builder->replace('aService', new Definition(ACachedService::class, ['someName']));
 
@@ -70,14 +70,14 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
     public function test_it_returns_null_when_no_dumped_container_exists(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
 
         self::assertNull(EcotoneSymfonyContainerFactory::loadCached($cacheConfiguration));
     }
 
     public function test_it_resolves_external_references_in_cache_loaded_container(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $builder = new ContainerBuilder();
         $builder->replace('aService', new Definition(ACachedService::class, ['someName', new Reference('externallyDefined')]));
         EcotoneSymfonyContainerFactory::build(
@@ -97,7 +97,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
     public function test_bootstrap_builds_once_and_warm_boots_without_invoking_configuration_factory(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $configurationVariableService = InMemoryConfigurationVariableService::createEmpty();
         $factoryInvocations = 0;
         $configurationFactory = function () use (&$factoryInvocations) {
@@ -122,7 +122,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
     public function test_load_cached_with_defaults_provides_runtime_services(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $configurationVariableService = InMemoryConfigurationVariableService::createEmpty();
         EcotoneSymfonyContainerFactory::bootstrap(
             $cacheConfiguration,
@@ -145,7 +145,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
     public function test_it_overrides_dumped_cache_configuration_with_the_one_used_to_load_from(): void
     {
         $buildDirectory = $this->uniqueCacheDirectory();
-        $buildCacheConfiguration = new ServiceCacheConfiguration($buildDirectory, true);
+        $buildCacheConfiguration = new ServiceCacheConfiguration(path: $buildDirectory, shouldUseCache: true, rebuiltOnCodeChange: false);
         $builder = new ContainerBuilder();
         $builder->register(ServiceCacheConfiguration::REFERENCE_NAME, $buildCacheConfiguration);
         $builder->replace('aService', new Definition(ACachedService::class, ['someName', new Reference(ServiceCacheConfiguration::REFERENCE_NAME)]));
@@ -153,7 +153,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
         $runtimeDirectory = $this->uniqueCacheDirectory();
         $this->relocate($buildDirectory, $runtimeDirectory);
-        $runtimeCacheConfiguration = new ServiceCacheConfiguration($runtimeDirectory, true);
+        $runtimeCacheConfiguration = new ServiceCacheConfiguration(path: $runtimeDirectory, shouldUseCache: true, rebuiltOnCodeChange: false);
 
         $loaded = EcotoneSymfonyContainerFactory::loadCached($runtimeCacheConfiguration);
 
@@ -163,7 +163,7 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
 
     public function test_container_replaced_by_a_dump_stays_on_disk_until_the_dump_after_it(): void
     {
-        $cacheConfiguration = new ServiceCacheConfiguration($this->uniqueCacheDirectory(), true);
+        $cacheConfiguration = new ServiceCacheConfiguration(path: $this->uniqueCacheDirectory(), shouldUseCache: true, rebuiltOnCodeChange: false);
         $this->dumpContainerWithService('first', $cacheConfiguration);
         [$firstContainerFile] = EcotoneSymfonyContainerFactory::dumpedContainerFiles($cacheConfiguration);
 

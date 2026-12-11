@@ -6,6 +6,7 @@
 
 namespace Ecotone\Messaging\Handler\Gateway;
 
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Config\Container\ChannelReference;
 use Ecotone\Messaging\Config\Container\Definition;
 use Ecotone\Messaging\Config\Container\InterfaceToCallReference;
@@ -14,7 +15,6 @@ use Ecotone\Messaging\Config\Container\Reference;
 use Ecotone\Messaging\Handler\Processor\InterceptedMessageProcessorBuilder;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\AroundMessageProcessor;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\PayloadResultMessageConverter;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 class GatewayInternalProcessorBuilder implements InterceptedMessageProcessorBuilder
 {

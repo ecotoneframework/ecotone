@@ -20,7 +20,7 @@ class QueueChannel implements PollableChannel, DefinedObject
     /**
      * @var Message[] $queue
      */
-    private array $queue = [];
+    protected array $queue = [];
 
     public function __construct(private string $name, private bool $batchMessagesSupport = false)
     {
@@ -48,12 +48,17 @@ class QueueChannel implements PollableChannel, DefinedObject
             }
 
             foreach ($payload->entries as $entry) {
-                $this->queue[] = GenericMessage::createWithArrayHeaders($entry['payload'], [MessageHeaders::TIMESTAMP => $message->getHeaders()->getTimestamp(), ...$entry['headers']]);
+                $this->store(GenericMessage::createWithArrayHeaders($entry['payload'], [MessageHeaders::TIMESTAMP => $message->getHeaders()->getTimestamp(), ...$entry['headers']]));
             }
 
             return;
         }
 
+        $this->store($message);
+    }
+
+    protected function store(Message $message): void
+    {
         $this->queue[] = $message;
     }
 
@@ -90,6 +95,6 @@ class QueueChannel implements PollableChannel, DefinedObject
 
     public function getDefinition(): Definition
     {
-        return new Definition(self::class, [$this->name, $this->batchMessagesSupport]);
+        return new Definition(static::class, [$this->name, $this->batchMessagesSupport]);
     }
 }

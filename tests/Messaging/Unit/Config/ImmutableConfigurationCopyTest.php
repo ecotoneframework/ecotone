@@ -13,8 +13,10 @@ use Ecotone\Api\EventSourcing\Operator;
 use Ecotone\Api\ExtensionObject\ChannelInitializationConfiguration;
 use Ecotone\Api\ExtensionObject\DistributedServiceMap;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
+use Ecotone\Api\ExtensionObject\GlobalPollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
+use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\ExtensionObject\RetryTemplateBuilder;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
@@ -297,6 +299,28 @@ final class ImmutableConfigurationCopyTest extends TestCase
             ['cron' => '5 * * * *'],
             $observe,
         );
+    }
+
+    public function test_pollable_channel_configuration_copy_changes_only_the_named_field(): void
+    {
+        $original = PollableChannelConfiguration::create('orders', RetryTemplateBuilder::fixedBackOff(10)->maxRetries(3))
+            ->withCollector(false)
+            ->withErrorChannel('orders_errors');
+
+        self::assertEqualsCanonicalizing(['channelName', 'retryTemplate', 'collectorEnabled', 'errorChannelName'], array_keys(get_object_vars($original)));
+        self::assertCopyChangesOnly($original, fn (PollableChannelConfiguration $configuration) => $configuration->withCollector(true), ['collectorEnabled' => true]);
+        self::assertCopyChangesOnly($original, fn (PollableChannelConfiguration $configuration) => $configuration->withErrorChannel('other_errors'), ['errorChannelName' => 'other_errors']);
+    }
+
+    public function test_global_pollable_channel_configuration_copy_changes_only_the_named_field(): void
+    {
+        $original = GlobalPollableChannelConfiguration::create(RetryTemplateBuilder::fixedBackOff(10)->maxRetries(3))
+            ->withCollector(false)
+            ->withErrorChannel('send_errors');
+
+        self::assertEqualsCanonicalizing(['retryTemplate', 'collectorEnabled', 'errorChannelName'], array_keys(get_object_vars($original)));
+        self::assertCopyChangesOnly($original, fn (GlobalPollableChannelConfiguration $configuration) => $configuration->withCollector(true), ['collectorEnabled' => true]);
+        self::assertCopyChangesOnly($original, fn (GlobalPollableChannelConfiguration $configuration) => $configuration->withErrorChannel('other_errors'), ['errorChannelName' => 'other_errors']);
     }
 
     private static function assertCopyChangesOnly(object $original, Closure $with, array $changedFields, ?Closure $observe = null): void

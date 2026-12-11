@@ -21,5 +21,5 @@ interface GatheredGroups
 
     public function discard(string $groupId): void;
 
-    public function cleanupClosedGroups(): void;
+    public function removeExpiredGroups(): void;
 }

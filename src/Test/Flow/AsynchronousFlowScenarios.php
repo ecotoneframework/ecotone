@@ -9,6 +9,7 @@ use Ecotone\Api\Attribute\CommandHandler;
 use Ecotone\Api\Attribute\EventHandler;
 use Ecotone\Api\Attribute\InternalHandler;
 use Ecotone\Api\Attribute\Poller;
+use Ecotone\Api\Attribute\Priority;
 use Ecotone\Api\Attribute\Scheduled;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
@@ -32,6 +33,7 @@ final class AsynchronousFlowScenarios
             self::eventPublishedByCommandHandlerReachesAsynchronousSubscriber(),
             self::asynchronousCommandHandlerPublishingToAsynchronousSubscriber(),
             self::scheduledEndpointFeedingAnInternalHandler(),
+            self::asynchronousHandlerWithHigherPriorityHandledBeforeTheWaitingMessage(),
         ];
     }
 
@@ -65,6 +67,62 @@ final class AsynchronousFlowScenarios
                     ->expect(
                         ExpectedSpan::named('receive notifications')->ofKind(SpanKind::Consumer)->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => 'notifications'])->containing(
                             ExpectedSpan::named('process class@anonymous::notify')->withAttributes([SpanAttribute::ENDPOINT_ID => 'merchant.notifying']),
+                        ),
+                    )
+                    ->withNoOtherSpans(),
+            ],
+        );
+    }
+
+    private static function asynchronousHandlerWithHigherPriorityHandledBeforeTheWaitingMessage(): FlowScenario
+    {
+        $orders = new class () {
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'order.placing')]
+            public function place(string $orderId): void
+            {
+            }
+
+            #[Priority(5)]
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.expedite', endpointId: 'order.expediting')]
+            public function expedite(string $orderId): void
+            {
+            }
+        };
+
+        return new FlowScenario(
+            'asynchronous handler with higher priority is handled before the waiting message',
+            [$orders::class],
+            [$orders],
+            [SimpleMessageChannelBuilder::createQueueChannel('orders')],
+            [
+                FlowStage::when(fn (FlowTestSupport $ecotone, array $metadata) => $ecotone->sendCommandWithRouting('order.place', '1', metadata: $metadata))->leavingWorkPending()
+                    ->expect(
+                        ExpectedSpan::named('send command')->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => 'order.place'])->containing(
+                            ExpectedSpan::named('send orders')->ofKind(SpanKind::Producer)->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => 'orders']),
+                        ),
+                    )
+                    ->withNoOtherSpans(),
+                FlowStage::when(fn (FlowTestSupport $ecotone, array $metadata) => $ecotone->sendCommandWithRouting('order.expedite', '2', metadata: $metadata))->leavingWorkPending()
+                    ->expect(
+                        ExpectedSpan::named('send command')->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => 'order.expedite'])->containing(
+                            ExpectedSpan::named('send orders')->ofKind(SpanKind::Producer)->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => 'orders']),
+                        ),
+                    )
+                    ->withNoOtherSpans(),
+                FlowStage::when(fn (FlowTestSupport $ecotone) => $ecotone->run('orders', ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 1)))->leavingWorkPending()
+                    ->expect(
+                        ExpectedSpan::named('receive orders')->ofKind(SpanKind::Consumer)->containing(
+                            ExpectedSpan::named('process class@anonymous::expedite')->withAttributes([SpanAttribute::ENDPOINT_ID => 'order.expediting']),
+                        ),
+                    )
+                    ->expectNoSpanNamed('process class@anonymous::place')
+                    ->withNoOtherSpans(),
+                FlowStage::when(fn (FlowTestSupport $ecotone) => $ecotone->run('orders', ExecutionPollingMetadata::createWithFinishWhenNoMessages()))
+                    ->expect(
+                        ExpectedSpan::named('receive orders')->ofKind(SpanKind::Consumer)->containing(
+                            ExpectedSpan::named('process class@anonymous::place')->withAttributes([SpanAttribute::ENDPOINT_ID => 'order.placing']),
                         ),
                     )
                     ->withNoOtherSpans(),

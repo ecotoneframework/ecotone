@@ -20,6 +20,8 @@ use Ecotone\Messaging\Support\InvalidArgumentException;
  */
 class MessagingContainerBuilder
 {
+    public const CONTINUOUS_POLLING_FIXED_RATE_IN_MILLISECONDS = 1;
+
     /**
      * Map of endpointId => endpointRunnerReferenceName
      * @var array<string, string> $pollingEndpoints
@@ -144,7 +146,7 @@ class MessagingContainerBuilder
         }
 
         if ($withContinuousPolling) {
-            $pollingMetadata = $pollingMetadata->withFixedRateInMilliseconds(1);
+            $pollingMetadata = $pollingMetadata->withFixedRateInMilliseconds(self::CONTINUOUS_POLLING_FIXED_RATE_IN_MILLISECONDS);
         }
 
         return $pollingMetadata;
@@ -156,29 +158,31 @@ class MessagingContainerBuilder
         array $requiredInterceptorNames = [],
         array $customAroundInterceptors = [],
     ): MethodInterceptorsConfiguration {
+        Assert::allInstanceOfType($endpointAnnotations, AttributeDefinition::class);
+        $interceptedInterfaceToCall = $this->getInterfaceToCall($interceptedInterface);
+        $endpointAnnotationsInstances = array_map(
+            fn (AttributeDefinition $attributeDefinition) => $attributeDefinition->instance(),
+            $endpointAnnotations
+        );
+
         return new MethodInterceptorsConfiguration(
-            $this->getRelatedInterceptorsFor($this->beforeInterceptors, $interceptedInterface, $endpointAnnotations, $requiredInterceptorNames),
-            $this->getRelatedInterceptorsFor($this->aroundInterceptors, $interceptedInterface, $endpointAnnotations, $requiredInterceptorNames, $customAroundInterceptors),
-            $this->getRelatedInterceptorsFor($this->afterInterceptors, $interceptedInterface, $endpointAnnotations, $requiredInterceptorNames),
+            $this->getRelatedInterceptorsFor(interceptors: $this->beforeInterceptors, interceptedInterface: $interceptedInterface, interceptedInterfaceToCall: $interceptedInterfaceToCall, endpointAnnotations: $endpointAnnotations, endpointAnnotationsInstances: $endpointAnnotationsInstances, requiredInterceptorNames: $requiredInterceptorNames),
+            $this->getRelatedInterceptorsFor(interceptors: $this->aroundInterceptors, interceptedInterface: $interceptedInterface, interceptedInterfaceToCall: $interceptedInterfaceToCall, endpointAnnotations: $endpointAnnotations, endpointAnnotationsInstances: $endpointAnnotationsInstances, requiredInterceptorNames: $requiredInterceptorNames, customInterceptors: $customAroundInterceptors),
+            $this->getRelatedInterceptorsFor(interceptors: $this->afterInterceptors, interceptedInterface: $interceptedInterface, interceptedInterfaceToCall: $interceptedInterfaceToCall, endpointAnnotations: $endpointAnnotations, endpointAnnotationsInstances: $endpointAnnotationsInstances, requiredInterceptorNames: $requiredInterceptorNames),
         );
     }
 
     /**
      * @param array<InterceptorWithPointCut> $interceptors
      * @param array<AttributeDefinition> $endpointAnnotations
+     * @param array<object> $endpointAnnotationsInstances
      * @param array<string> $requiredInterceptorNames
      * @return array<Definition|Reference>
      */
-    private function getRelatedInterceptorsFor(array $interceptors, InterfaceToCallReference $interceptedInterface, array $endpointAnnotations, array $requiredInterceptorNames, array $customInterceptors = []): iterable
+    private function getRelatedInterceptorsFor(array $interceptors, InterfaceToCallReference $interceptedInterface, InterfaceToCall $interceptedInterfaceToCall, array $endpointAnnotations, array $endpointAnnotationsInstances, array $requiredInterceptorNames, array $customInterceptors = []): iterable
     {
-        Assert::allInstanceOfType($endpointAnnotations, AttributeDefinition::class);
-
         $relatedInterceptors = [];
 
-        $endpointAnnotationsInstances = array_map(
-            fn (AttributeDefinition $attributeDefinition) => $attributeDefinition->instance(),
-            $endpointAnnotations
-        );
         foreach ($interceptors as $interceptor) {
             foreach ($requiredInterceptorNames as $requiredInterceptorName) {
                 if ($interceptor->hasName($requiredInterceptorName)) {
@@ -187,7 +191,7 @@ class MessagingContainerBuilder
                 }
             }
 
-            if ($interceptor->doesItCutWith($this->getInterfaceToCall($interceptedInterface), $endpointAnnotationsInstances)) {
+            if ($interceptor->doesItCutWith($interceptedInterfaceToCall, $endpointAnnotationsInstances)) {
                 $relatedInterceptors[] = $interceptor;
             }
         }

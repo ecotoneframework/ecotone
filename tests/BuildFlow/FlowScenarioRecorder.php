@@ -24,6 +24,11 @@ final class FlowScenarioRecorder
     private const RECORDED_AT = '2026-01-01 12:00:00 UTC';
 
     /**
+     * @var array<string, string>|null
+     */
+    private static ?array $filesOfTheCatalogueRecordedByThisProcess = null;
+
+    /**
      * @return array<string, FlowSnapshot>
      */
     public static function snapshotsOfTheCatalogue(): array
@@ -45,6 +50,14 @@ final class FlowScenarioRecorder
      * @return array<string, string>
      */
     public static function filesOfTheCatalogue(): array
+    {
+        return self::$filesOfTheCatalogueRecordedByThisProcess ??= self::filesOfTheCatalogueRecordedAgain();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function filesOfTheCatalogueRecordedAgain(): array
     {
         return FlowSnapshots::filesOf(self::snapshotsOfTheCatalogue(), self::snapshotOf(new FlowScenario(name: 'application without handlers', classesToResolve: [], services: [], extensionObjects: [], stages: [])));
     }

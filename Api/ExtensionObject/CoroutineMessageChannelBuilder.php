@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ecotone\Api\ExtensionObject;
 
 use Ecotone\Api\Gateway\EcotoneClockInterface;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Scheduling\Duration;
 use Ecotone\Messaging\Channel\Coroutine\CoroutineMessageChannel;
 use Ecotone\Messaging\Channel\Coroutine\CoroutineMessageChannelConsumer;
@@ -14,7 +15,6 @@ use Ecotone\Messaging\Config\Container\Definition;
 use Ecotone\Messaging\Config\Container\MessagingContainerBuilder;
 use Ecotone\Messaging\Config\Container\Reference;
 use Ecotone\Messaging\Handler\Recoverability\DeclaresReplayChannel;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Tracing\ChannelSendingAfterItsSenderFinished;
 use Psr\Container\ContainerInterface;
 

@@ -19,16 +19,13 @@ final class ServiceCacheConfiguration implements DefinedObject
 {
     public const REFERENCE_NAME = self::class;
 
-    /**
-     * @param bool $shouldUseCache
-     */
-    public function __construct(private string $path, private bool $shouldUseCache)
+    public function __construct(private string $path, private bool $shouldUseCache, private bool $rebuiltOnCodeChange)
     {
     }
 
     public static function noCache(): self
     {
-        return new self(sys_get_temp_dir(), false);
+        return new self(path: sys_get_temp_dir(), shouldUseCache: false, rebuiltOnCodeChange: true);
     }
 
     public static function defaultCachePath(): string
@@ -46,8 +43,13 @@ final class ServiceCacheConfiguration implements DefinedObject
         return $this->shouldUseCache;
     }
 
+    public function keepsConfigurationUntilCleared(): bool
+    {
+        return $this->shouldUseCache && ! $this->rebuiltOnCodeChange;
+    }
+
     public function getDefinition(): Definition
     {
-        return new Definition(self::class, [$this->path, $this->shouldUseCache]);
+        return new Definition(self::class, [$this->path, $this->shouldUseCache, $this->rebuiltOnCodeChange]);
     }
 }

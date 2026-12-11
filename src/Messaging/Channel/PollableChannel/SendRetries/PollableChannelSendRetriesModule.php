@@ -7,10 +7,10 @@ namespace Ecotone\Messaging\Channel\PollableChannel\SendRetries;
 use Ecotone\AnnotationFinder\AnnotationFinder;
 use Ecotone\Api\Attribute\ModuleAnnotation;
 use Ecotone\Api\ExtensionObject\DynamicMessageChannelBuilder;
+use Ecotone\Api\ExtensionObject\GlobalPollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\MessageChannelBuilder;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
-use Ecotone\Messaging\Channel\PollableChannel\GlobalPollableChannelConfiguration;
-use Ecotone\Messaging\Channel\PollableChannel\PollableChannelConfiguration;
+use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Messaging\Config\Annotation\AnnotationModule;
 use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\ExtensionObjectResolver;
 use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\NoExternalConfigurationModule;
@@ -43,7 +43,7 @@ final class PollableChannelSendRetriesModule extends NoExternalConfigurationModu
             $channelConfiguration = $globalPollableChannelConfiguration;
 
             foreach ($pollableChannelConfigurations as $pollableChannelConfiguration) {
-                if ($pollableChannelConfiguration->getChannelName() === $pollableMessageChannel->getMessageChannelName()) {
+                if ($pollableChannelConfiguration->channelName === $pollableMessageChannel->getMessageChannelName()) {
                     $channelConfiguration = $pollableChannelConfiguration;
                 }
             }
@@ -51,8 +51,8 @@ final class PollableChannelSendRetriesModule extends NoExternalConfigurationModu
             $messagingConfiguration->registerChannelInterceptor(
                 new RetriesChannelInterceptorBuilder(
                     $pollableMessageChannel->getMessageChannelName(),
-                    $channelConfiguration->getRetryTemplate(),
-                    $channelConfiguration->getErrorChannelName()
+                    $channelConfiguration->retryTemplate,
+                    $channelConfiguration->errorChannelName
                 )
             );
         }

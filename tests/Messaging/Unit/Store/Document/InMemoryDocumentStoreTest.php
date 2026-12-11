@@ -6,8 +6,8 @@ namespace Test\Ecotone\Dbal\Store\Document;
 
 use Ecotone\Api\Gateway\DocumentStore;
 use Ecotone\Api\Lite\EcotoneLite;
+use Ecotone\Api\Messaging\InMemoryDocumentStore;
 use Ecotone\Messaging\Store\Document\DocumentException;
-use Ecotone\Messaging\Store\Document\InMemoryDocumentStore;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 

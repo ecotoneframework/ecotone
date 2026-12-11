@@ -21,13 +21,8 @@ class TimeToLive extends AddHeader
     public function __construct(
         int|Duration|null $time = null,
         string|Closure|null $expression = null,
-        private readonly bool $shouldReplaceExistingHeader = true
+        public readonly bool $overrideValueFromMetadata = false
     ) {
         parent::__construct(MessageHeaders::TIME_TO_LIVE, $time instanceof Duration ? $time->inMilliseconds() : $time, $expression);
-    }
-
-    public function shouldReplaceExistingHeader(): bool
-    {
-        return $this->shouldReplaceExistingHeader;
     }
 }

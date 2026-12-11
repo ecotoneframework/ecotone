@@ -56,7 +56,7 @@ final class ProjectionInitializationTest extends TestCase
         $ecotone = $this->bootstrap($projection, initializedOnBootstrap: false, extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('projections')]);
         $this->recordTicket($ecotone, 't-1');
 
-        $this->assertRefusedAsNeverInitialized('async_initialization_projection', fn () => $ecotone->run('projections', ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 1)));
+        $this->assertRefusedAsNeverInitialized('async_initialization_projection', fn () => $ecotone->run('projections', ExecutionPollingMetadata::createWithFinishWhenNoMessages()));
         self::assertSame(0, $projection->initializations);
     }
 

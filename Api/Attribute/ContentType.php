@@ -14,15 +14,10 @@ use Ecotone\Api\Messaging\MessageHeaders;
  */
 class ContentType extends AddHeader
 {
-    public function __construct(string $contentType, private bool $replaceIfExists = false)
+    public function __construct(string $contentType, public readonly bool $overrideValueFromMetadata = false)
     {
         MediaType::parseMediaType($contentType);
 
         parent::__construct(MessageHeaders::CONTENT_TYPE, $contentType);
-    }
-
-    public function shouldReplaceExistingHeader(): bool
-    {
-        return $this->replaceIfExists;
     }
 }

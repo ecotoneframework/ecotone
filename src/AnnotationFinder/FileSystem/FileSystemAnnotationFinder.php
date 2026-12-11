@@ -10,6 +10,7 @@ use Ecotone\AnnotationFinder\AnnotatedDefinition;
 use Ecotone\AnnotationFinder\AnnotatedMethod;
 use Ecotone\AnnotationFinder\AnnotationFinder;
 use Ecotone\AnnotationFinder\AnnotationResolver;
+use Ecotone\AnnotationFinder\AnnotationResolver\AttributeResolver;
 use Ecotone\AnnotationFinder\ConfigurationException;
 use Ecotone\Api\Attribute\CommandHandler;
 use Ecotone\Api\Attribute\Environment;
@@ -23,7 +24,6 @@ use Ecotone\Messaging\Support\Assert;
 use Ecotone\Messaging\Support\InvalidArgumentException;
 use ReflectionAttribute;
 use ReflectionClass;
-use ReflectionMethod;
 
 /**
  * Class FileSystemAnnotationRegistrationService
@@ -65,6 +65,31 @@ class FileSystemAnnotationFinder implements AnnotationFinder
      * @var array<int, array{0: class-string, 1: string, 2: bool, 3: object[], 4: object[]}>|null
      */
     private ?array $methodsWithAnnotations = null;
+    /**
+     * @var array<class-string, string>
+     */
+    private static array $fileContentHashesOfLoadedClasses = [];
+    /**
+     * @var array<class-string, object[]>
+     */
+    private static array $classAttributesOfLoadedClasses = [];
+    /**
+     * @var array<class-string, array<string, object[]>>
+     */
+    private static array $methodAttributesOfLoadedClasses = [];
+    /**
+     * @var array<class-string, array<int, array{0: string, 1: bool, 2: string[]|null}>>
+     */
+    private static array $methodsOfLoadedClasses = [];
+    /**
+     * @var array<class-string, array<class-string, bool>>
+     */
+    private static array $loadedClassesCarryingAnAttribute = [];
+    /**
+     * @var array<class-string, object[]>
+     */
+    private static array $propertyAttributesOfLoadedClasses = [];
+    private bool $readsAttributesFromTheClassItself;
     private AnnotationResolver $annotationResolver;
     private IsAbstract $isAbstractAnnotation;
 
@@ -80,6 +105,7 @@ class FileSystemAnnotationFinder implements AnnotationFinder
         bool                    $isRunningForTesting = false
     ) {
         $this->annotationResolver = $annotationResolver;
+        $this->readsAttributesFromTheClassItself = $annotationResolver::class === AttributeResolver::class;
         $this->isAbstractAnnotation = new IsAbstract();
         $this->init($rootProjectDir, array_unique($namespaces), $catalogToLoad, $autoloadNamespaceParser, $systemClassesToRegister, $userClassesToRegister, $isRunningForTesting);
 
@@ -107,15 +133,17 @@ class FileSystemAnnotationFinder implements AnnotationFinder
             }
             $isClassBanned = $classEnvironment !== null && ! in_array($environmentName, $classEnvironment->names);
 
-            foreach ((new ReflectionClass($className))->getMethods(ReflectionMethod::IS_PUBLIC) as $reflectionMethod) {
-                $methodEnvironments = $reflectionMethod->getAttributes(Environment::class, ReflectionAttribute::IS_INSTANCEOF);
+            foreach ($this->methodsOf($className) as [$methodName, $isPublic, $methodEnvironmentNames]) {
+                if (! $isPublic) {
+                    continue;
+                }
 
-                if ($methodEnvironments !== []) {
-                    if (! in_array($environmentName, $methodEnvironments[0]->newInstance()->names)) {
-                        $this->bannedEnvironmentClassMethods[$className][$reflectionMethod->getName()] = true;
+                if ($methodEnvironmentNames !== null) {
+                    if (! in_array($environmentName, $methodEnvironmentNames)) {
+                        $this->bannedEnvironmentClassMethods[$className][$methodName] = true;
                     }
                 } elseif ($isClassBanned) {
-                    $this->bannedEnvironmentClassMethods[$className][$reflectionMethod->getName()] = true;
+                    $this->bannedEnvironmentClassMethods[$className][$methodName] = true;
                 }
             }
         }
@@ -220,14 +248,9 @@ class FileSystemAnnotationFinder implements AnnotationFinder
 
         $this->cachedClassesWithAnnotatedProperties[$annotationClassName] = [];
         foreach ($this->registeredClasses as $class) {
-            $reflection = new ReflectionClass($class);
-            foreach ($reflection->getProperties() as $property) {
-                $propertyAnnotations = $this->annotationResolver->getAnnotationsForProperty($class, $property->getName());
-
-                foreach ($propertyAnnotations as $propertyAnnotation) {
-                    if ($propertyAnnotation instanceof $annotationClassName) {
-                        $this->cachedClassesWithAnnotatedProperties[$annotationClassName][] = $class;
-                    }
+            foreach ($this->propertyAttributesOf($class) as $propertyAnnotation) {
+                if ($propertyAnnotation instanceof $annotationClassName) {
+                    $this->cachedClassesWithAnnotatedProperties[$annotationClassName][] = $class;
                 }
             }
         }
@@ -237,13 +260,44 @@ class FileSystemAnnotationFinder implements AnnotationFinder
 
     private function hasAnnotation(string $className, string $annotationClassNameToFind): bool
     {
-        $annotationsForClass = $this->getAnnotationsForClass($className);
-        foreach ($annotationsForClass as $annotationForClass) {
+        if ($this->readsAttributesFromTheClassItself) {
+            return self::$loadedClassesCarryingAnAttribute[$annotationClassNameToFind][$className] ??= $this->carriesAttribute($className, $annotationClassNameToFind);
+        }
+
+        return $this->carriesAttribute($className, $annotationClassNameToFind);
+    }
+
+    private function carriesAttribute(string $className, string $annotationClassNameToFind): bool
+    {
+        foreach ($this->getCachedAnnotationsForClass($className) as $annotationForClass) {
             if (is_a($annotationForClass, $annotationClassNameToFind)) {
                 return true;
             }
         }
+
         return false;
+    }
+
+    /**
+     * @return object[]
+     */
+    private function propertyAttributesOf(string $className): array
+    {
+        if ($this->readsAttributesFromTheClassItself && isset(self::$propertyAttributesOfLoadedClasses[$className])) {
+            return self::$propertyAttributesOfLoadedClasses[$className];
+        }
+
+        $propertyAttributes = [];
+        foreach ((new ReflectionClass($className))->getProperties() as $property) {
+            foreach ($this->annotationResolver->getAnnotationsForProperty($className, $property->getName()) as $propertyAttribute) {
+                $propertyAttributes[] = $propertyAttribute;
+            }
+        }
+        if ($this->readsAttributesFromTheClassItself) {
+            self::$propertyAttributesOfLoadedClasses[$className] = $propertyAttributes;
+        }
+
+        return $propertyAttributes;
     }
 
     private function getAnnotationForClass(string $className, string $annotationClassNameToFind): ?object
@@ -287,7 +341,9 @@ class FileSystemAnnotationFinder implements AnnotationFinder
             return $this->cachedClassAnnotations[$className];
         }
 
-        $classAnnotations = $this->annotationResolver->getAnnotationsForClass($className);
+        $classAnnotations = $this->readsAttributesFromTheClassItself
+            ? self::$classAttributesOfLoadedClasses[$className] ??= $this->annotationResolver->getAnnotationsForClass($className)
+            : $this->annotationResolver->getAnnotationsForClass($className);
         $this->cachedClassAnnotations[$className] = $classAnnotations;
 
         return $classAnnotations;
@@ -302,7 +358,9 @@ class FileSystemAnnotationFinder implements AnnotationFinder
             return $this->cachedMethodAnnotations[$className . $methodName];
         }
 
-        $annotations = $this->annotationResolver->getAnnotationsForMethod($className, $methodName);
+        $annotations = $this->readsAttributesFromTheClassItself
+            ? self::$methodAttributesOfLoadedClasses[$className][$methodName] ??= $this->annotationResolver->getAnnotationsForMethod($className, $methodName)
+            : $this->annotationResolver->getAnnotationsForMethod($className, $methodName);
         $this->cachedMethodAnnotations[$className . $methodName] = $annotations;
 
         return $annotations;
@@ -380,20 +438,37 @@ class FileSystemAnnotationFinder implements AnnotationFinder
                 continue;
             }
 
-            foreach ((new ReflectionClass($className))->getMethods() as $reflectionMethod) {
-                $method = $reflectionMethod->getName();
+            foreach ($this->methodsOf($className) as [$method, $isPublic]) {
                 if ($this->isMethodBannedFromCurrentEnvironment($className, $method)) {
                     continue;
                 }
 
                 $methodAnnotations = $this->getCachedMethodAnnotations($className, $method);
                 if ($methodAnnotations !== []) {
-                    $this->methodsWithAnnotations[] = [$className, $method, $reflectionMethod->isPublic(), $classAnnotations, $methodAnnotations];
+                    $this->methodsWithAnnotations[] = [$className, $method, $isPublic, $classAnnotations, $methodAnnotations];
                 }
             }
         }
 
         return $this->methodsWithAnnotations;
+    }
+
+    /**
+     * @return array<int, array{0: string, 1: bool, 2: string[]|null}>
+     */
+    private function methodsOf(string $className): array
+    {
+        if (isset(self::$methodsOfLoadedClasses[$className])) {
+            return self::$methodsOfLoadedClasses[$className];
+        }
+
+        $methods = [];
+        foreach ((new ReflectionClass($className))->getMethods() as $reflectionMethod) {
+            $methodEnvironments = $reflectionMethod->isPublic() ? $reflectionMethod->getAttributes(Environment::class, ReflectionAttribute::IS_INSTANCEOF) : [];
+            $methods[] = [$reflectionMethod->getName(), $reflectionMethod->isPublic(), $methodEnvironments !== [] ? $methodEnvironments[0]->newInstance()->names : null];
+        }
+
+        return self::$methodsOfLoadedClasses[$className] = $methods;
     }
 
     private function isMethodBannedFromCurrentEnvironment(string $className, string $methodName): bool
@@ -568,8 +643,7 @@ class FileSystemAnnotationFinder implements AnnotationFinder
         $fileSha = '';
 
         foreach ($this->registeredClasses() as $class) {
-            $filePath = (new ReflectionClass($class))->getFileName();
-            $fileSha .= $class . ($filePath !== false && is_file($filePath) && is_readable($filePath) ? hash_file(self::FILE_CONTENT_HASH_ALGORITHM, $filePath) : '');
+            $fileSha .= $class . (self::$fileContentHashesOfLoadedClasses[$class] ??= self::fileContentHashOf($class));
         }
 
         $composerLockPath = rtrim($pathToRootCatalog, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'composer.lock';
@@ -582,6 +656,13 @@ class FileSystemAnnotationFinder implements AnnotationFinder
         $fileSha .= $enableTesting ? 'true' : 'false';
 
         return 'ecotone' . DIRECTORY_SEPARATOR . sha1($fileSha);
+    }
+
+    private static function fileContentHashOf(string $class): string
+    {
+        $filePath = (new ReflectionClass($class))->getFileName();
+
+        return $filePath !== false && is_file($filePath) && is_readable($filePath) ? hash_file(self::FILE_CONTENT_HASH_ALGORITHM, $filePath) : '';
     }
 
     /**

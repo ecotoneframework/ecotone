@@ -38,6 +38,7 @@ final class StaleCacheFailureAttributionTest extends TestCase
         $this->assertInstanceOf(ConfigurationException::class, $exception);
         $this->assertStringContainsString(self::REMOVED_CLASS, $exception->getMessage(), 'The error must name the class that can no longer be loaded');
         $this->assertStringContainsString(self::CACHE_PATH, $exception->getMessage(), 'The error must point at the stale cache directory');
+        $this->assertStringContainsString('Clear the Ecotone cache and boot again: bin/console cache:clear in Symfony, php artisan optimize:clear in Laravel, ecotone:cache:clear in Tempest, or delete the Ecotone files in that directory when the application boots with EcotoneLite.', $exception->getMessage());
         $this->assertNotNull($exception->getPrevious(), 'The original load failure must be preserved');
     }
 

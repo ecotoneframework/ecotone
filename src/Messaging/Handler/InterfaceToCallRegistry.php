@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Ecotone\Messaging\Handler;
 
 use Ecotone\AnnotationFinder\AnnotationResolver;
+use Ecotone\AnnotationFinder\FileSystem\FileSystemAnnotationFinder;
 use Ecotone\Messaging\Config\ConfigurationException;
 use Ecotone\Messaging\Config\Container\InterfaceToCallReference;
 use ReflectionClass;
@@ -22,6 +23,10 @@ class InterfaceToCallRegistry
 {
     public const REFERENCE_NAME = 'interfaceToCallRegistry';
 
+    /**
+     * @var array<string, InterfaceToCall>
+     */
+    private static array $interfacesToCallReadFromLoadedClasses = [];
     /**
      * @var InterfaceToCall[]
      */
@@ -100,7 +105,9 @@ class InterfaceToCallRegistry
         if ($this->preparedInterfaceToCallRegistry) {
             $interfaceToCall = $this->preparedInterfaceToCallRegistry->getFor($interfaceName, $methodName);
         } else {
-            if ($this->annotationResolver) {
+            if ($this->annotationResolver instanceof FileSystemAnnotationFinder) {
+                $interfaceToCall = self::$interfacesToCallReadFromLoadedClasses[self::getName($interfaceName, $methodName)] ??= InterfaceToCall::createWithAnnotationFinder(interfaceOrObjectName: $interfaceName, methodName: $methodName, annotationParser: $this->annotationResolver, typeResolver: $this->typeResolverForAnnotationResolver());
+            } elseif ($this->annotationResolver) {
                 $interfaceToCall = InterfaceToCall::createWithAnnotationFinder($interfaceName, $methodName, $this->annotationResolver, $this->typeResolverForAnnotationResolver());
             } else {
                 $interfaceToCall = InterfaceToCall::create($interfaceName, $methodName);

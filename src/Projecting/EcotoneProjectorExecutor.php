@@ -8,12 +8,12 @@ declare(strict_types=1);
 namespace Ecotone\Projecting;
 
 use Ecotone\Api\EventSourcing\Event;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Projecting\PartitionTagValue;
 use Ecotone\Messaging\Channel\QueueChannel;
 use Ecotone\Messaging\Gateway\MessagingEntrypointService;
 use Ecotone\Messaging\Handler\MessageProcessor;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\MessageHandling\MetadataPropagator\MessageHeadersPropagatorInterceptor;
 
 use function is_null;

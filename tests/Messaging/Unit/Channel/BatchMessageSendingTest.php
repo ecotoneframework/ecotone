@@ -36,12 +36,12 @@ final class BatchMessageSendingTest extends TestCase
             StaticMessageBuilder::withPayload($batch)->build()
         );
 
-        $firstMessage = ChannelTestSupport::of($ecotoneLite)->receiveMessageFrom('orders');
-        $secondMessage = ChannelTestSupport::of($ecotoneLite)->receiveMessageFrom('orders');
+        $prioritisedMessage = ChannelTestSupport::of($ecotoneLite)->receiveMessageFrom('orders');
+        $standardMessage = ChannelTestSupport::of($ecotoneLite)->receiveMessageFrom('orders');
 
-        $this->assertSame('first order', $firstMessage->getPayload());
-        $this->assertSame('second order', $secondMessage->getPayload());
-        $this->assertSame(5, $secondMessage->getHeaders()->get('priority'));
+        $this->assertSame('second order', $prioritisedMessage->getPayload());
+        $this->assertSame(5, $prioritisedMessage->getHeaders()->get('priority'));
+        $this->assertSame('first order', $standardMessage->getPayload());
         $this->assertNull(ChannelTestSupport::of($ecotoneLite)->receiveMessageFrom('orders'));
     }
 

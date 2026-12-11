@@ -7,10 +7,10 @@ namespace Ecotone\Messaging\Handler\Gathering;
 use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Handler\ChannelResolver;
 use Ecotone\Messaging\Handler\MessageProcessor;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Enterprise

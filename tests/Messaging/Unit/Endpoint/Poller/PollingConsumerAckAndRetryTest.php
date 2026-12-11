@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Test\Ecotone\Messaging\Unit\Endpoint\Poller;
 
+use DateTimeImmutable;
 use Ecotone\Api\Attribute\InternalHandler;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\InstantRetryConfiguration;
@@ -86,6 +87,7 @@ final class PollingConsumerAckAndRetryTest extends TestCase
             [$handler],
             extensionObjects: [SimpleMessageChannelBuilder::createExceptionChannel(ExceptionalQueueChannel::createWithExceptionOnReceive('defaultConnectionRetry.channel', 3))],
             enabledModules: [],
+            initialTime: new DateTimeImmutable('2026-01-01 12:00:00'),
         );
 
         $ecotone->sendDirectToChannel('defaultConnectionRetry.channel', 'somePayload');

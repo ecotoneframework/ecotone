@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Ecotone\Api\ExtensionObject;
 
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Channel\DynamicChannel\DynamicMessageChannel;
 use Ecotone\Messaging\Channel\DynamicChannel\InternalChannelResolver;
 use Ecotone\Messaging\Channel\DynamicChannel\ReceivingStrategy\CustomReceivingStrategy;
@@ -21,7 +22,6 @@ use Ecotone\Messaging\Gateway\MessagingEntrypointService;
 use Ecotone\Messaging\Handler\ChannelResolver;
 use Ecotone\Messaging\Handler\Logger\LoggingGateway;
 use Ecotone\Messaging\Support\Assert;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Enterprise

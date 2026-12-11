@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Test\Ecotone\Messaging\Unit\Support;
 
 use DateTimeImmutable;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Channel\QueueChannel;
 use Ecotone\Messaging\Scheduling\Clock;
 use Ecotone\Messaging\Scheduling\NativeClock;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Test\StaticMessageBuilder;
 use Ecotone\Test\StaticPsrClock;
 

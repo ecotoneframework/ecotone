@@ -3,9 +3,9 @@
 namespace Test\Ecotone\Messaging\Fixture\Handler;
 
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\RejectMessageException;
 use Ecotone\Messaging\Config\Container\DefinedObject;
 use Ecotone\Messaging\Config\Container\Definition;
-use Ecotone\Messaging\Endpoint\PollingConsumer\RejectMessageException;
 use Ecotone\Messaging\Handler\ServiceActivator\MessageProcessorActivatorBuilder;
 use Ecotone\Test\StaticMessageBuilder;
 use InvalidArgumentException;

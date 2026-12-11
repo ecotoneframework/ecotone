@@ -99,9 +99,9 @@ final class RecordedGatheredGroupStore implements GatheredGroupStore
         $this->recorded(name: 'discard gathering group', hints: [ExecutionHint::detail(ExecutionHint::GROUP, $groupId)], call: fn () => $this->store->discard($groupId));
     }
 
-    public function cleanupClosedGroups(int $closedAtOrBefore): void
+    public function removeExpiredGroups(int $closedAtOrBefore): void
     {
-        $this->store->cleanupClosedGroups($closedAtOrBefore);
+        $this->store->removeExpiredGroups($closedAtOrBefore);
     }
 
     public function listOpenGroups(string $endpointId): array

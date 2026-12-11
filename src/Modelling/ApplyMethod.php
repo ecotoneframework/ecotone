@@ -25,6 +25,7 @@ final class ApplyMethod
         private Type  $handledEventType,
         private array $interfaceParametersNames,
         private array $parameterConverters,
+        private int $metadataParametersCount,
     ) {
     }
 
@@ -34,6 +35,7 @@ final class ApplyMethod
     public static function prepareDefinition(
         InterfaceToCall $interfaceToCall,
         array $parameterConverters,
+        int $metadataParametersCount,
     ): Definition {
         return new Definition(
             ApplyMethod::class,
@@ -46,6 +48,7 @@ final class ApplyMethod
                     fn (ParameterConverterBuilder $parameterConverterBuilder) => $parameterConverterBuilder->compile($interfaceToCall),
                     $parameterConverters
                 ),
+                $metadataParametersCount,
             ]
         );
     }
@@ -71,6 +74,11 @@ final class ApplyMethod
     public function getInterfaceParametersNames(): array
     {
         return $this->interfaceParametersNames;
+    }
+
+    public function metadataParametersCount(): int
+    {
+        return $this->metadataParametersCount;
     }
 
     public function parametersCount(): int

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Test\Ecotone\Messaging\Unit\Channel\PollableChannel;
 
 use Ecotone\Api\ExtensionObject\DynamicMessageChannelBuilder;
+use Ecotone\Api\ExtensionObject\GlobalPollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\MessageChannelBuilder;
+use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Api\ExtensionObject\RetryTemplateBuilder;
 use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
 use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Messaging\Channel\ExceptionalQueueChannel;
-use Ecotone\Messaging\Channel\PollableChannel\GlobalPollableChannelConfiguration;
-use Ecotone\Messaging\Channel\PollableChannel\PollableChannelConfiguration;
 use Ecotone\Test\ChannelTestSupport;
 use Ecotone\Test\LicenceTesting;
 use Ecotone\Test\StubLogger;
@@ -168,7 +168,7 @@ final class PollableChannelSendRetriesModuleTest extends TestCase
                 ExceptionalQueueChannel::createWithExceptionOnSend('orders', 2),
             ],
             [
-                PollableChannelConfiguration::create('orders', RetryTemplateBuilder::fixedBackOff(1)->maxRetries(1)->build()),
+                PollableChannelConfiguration::create('orders', RetryTemplateBuilder::fixedBackOff(1)->maxRetries(1)),
             ]
         );
 
@@ -267,7 +267,6 @@ final class PollableChannelSendRetriesModuleTest extends TestCase
                     'orders',
                     RetryTemplateBuilder::fixedBackOff(1)
                         ->maxRetries(2)
-                        ->build()
                 )
                     ->withErrorChannel('deadLetter'),
             ]

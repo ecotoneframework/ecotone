@@ -88,7 +88,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         );
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             'User changed billing address',
@@ -122,7 +122,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         );
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             new RegisterTicket('someId'),
@@ -148,7 +148,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         $userService->sendCommandWithRouting(UserService::CHANGE_BILLING_DETAILS, 'change details');
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
     }
 
@@ -213,7 +213,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         );
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             'User changed billing address',
@@ -247,7 +247,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         );
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             new UserChangedAddress('123'),
@@ -284,11 +284,11 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(0, $orderService->sendQueryWithRouting(OrderServiceReceiver::GET_ORDERS_COUNT));
 
-        $ticketService->run($distributedTicketQueue->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($distributedTicketQueue->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(0, $orderService->sendQueryWithRouting(OrderServiceReceiver::GET_ORDERS_COUNT));
 
-        $orderService->run($distributedOrderQueue->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $orderService->run($distributedOrderQueue->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(1, $orderService->sendQueryWithRouting(OrderServiceReceiver::GET_ORDERS_COUNT));
     }
@@ -426,15 +426,15 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
 
         /** It should not be in distributed queue yet */
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
         /** Running outbox in Distributing Service */
-        $userService->run($outboxChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $userService->run($outboxChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(0, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
 
         /** It should be distributed */
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             'User changed billing address',
@@ -567,7 +567,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
                 ->build()
         );
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             'User changed billing address',
@@ -624,7 +624,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
             'User changed billing address',
         );
 
-        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($sharedQueueChannel->getMessageChannelName(), ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(TicketServiceReceiver::GET_TICKETS_COUNT));
         self::assertEquals(
             '123a',
@@ -664,7 +664,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
             ]
         );
 
-        $ticketService->run($channelName, ExecutionPollingMetadata::createWithTestingSetup());
+        $ticketService->run($channelName, ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         self::assertEquals(1, $ticketService->sendQueryWithRouting(\Test\Ecotone\Messaging\Fixture\Distributed\DistributedEventBus\ReceiverTicket\TicketServiceReceiver::GET_TICKETS_COUNT));
     }
 
@@ -809,8 +809,8 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         $publisherService->getDistributedBus()->publishEvent('distributed.event', 'event3');
 
         // Both consumers should receive all events independently
-        $consumerService1->run($channelName, ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 10));
-        $consumerService2->run($channelName, ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 10));
+        $consumerService1->run($channelName, ExecutionPollingMetadata::createWithFinishWhenNoMessages());
+        $consumerService2->run($channelName, ExecutionPollingMetadata::createWithFinishWhenNoMessages());
 
         $this->assertEquals(['event1', 'event2', 'event3'], $consumerService1->sendQueryWithRouting('getConsumed1'));
         $this->assertEquals(['event1', 'event2', 'event3'], $consumerService2->sendQueryWithRouting('getConsumed2'));

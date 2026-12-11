@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Ecotone\Tracing\Execution;
 
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Handler\Gateway\Gateway;
 use Ecotone\Messaging\Handler\Gateway\GatewayReplyConverter;
 use Ecotone\Messaging\Handler\Gateway\MethodCallToMessageConverter;
 use Ecotone\Messaging\Handler\MessageProcessor;
 use Ecotone\Messaging\Handler\Type;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Throwable;
 
 /**

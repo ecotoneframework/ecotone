@@ -12,6 +12,8 @@ use Ecotone\Messaging\Support\InvalidArgumentException;
 
 use function is_null;
 
+use WeakMap;
+
 /**
  * Class Pointcut
  * @package Ecotone\Messaging\Handler\Processor\MethodInvoker
@@ -22,7 +24,17 @@ use function is_null;
  */
 class Pointcut
 {
-    private function __construct(private ?PointcutExpression $parsedExpression)
+    /**
+     * @var WeakMap<InterfaceToCall, array<string, array<string, bool>>>|null
+     */
+    private static ?WeakMap $cutsOfInterfaces = null;
+
+    /**
+     * @var array<string, PointcutExpression>
+     */
+    private static array $parsedExpressions = [];
+
+    private function __construct(private ?PointcutExpression $parsedExpression, private string $expression)
     {
     }
 
@@ -33,12 +45,11 @@ class Pointcut
      */
     public static function createWith(string $expression): self
     {
-        if (is_null($expression) || $expression === '') {
-            return new self(null);
-        } else {
-            $parser = new PointcutParser($expression);
-            return new self($parser->parse());
+        if ($expression === '') {
+            return new self(null, '');
         }
+
+        return new self(self::$parsedExpressions[$expression] ??= (new PointcutParser($expression))->parse(), $expression);
     }
 
     public static function initializeFrom(InterfaceToCall $interfaceToCall, array $parameterConverters): self
@@ -99,7 +110,7 @@ class Pointcut
      */
     public static function createEmpty(): self
     {
-        return new self(null);
+        return new self(null, '');
     }
 
     public function isEmpty(): bool
@@ -109,11 +120,25 @@ class Pointcut
 
     public function doesItCut(InterfaceToCall $interfaceToCall, array $endpointAnnotations): bool
     {
-        if ($this->isEmpty()) {
+        if ($this->parsedExpression === null) {
             return false;
         }
 
-        return $this->parsedExpression->doesItCutWith($endpointAnnotations, $interfaceToCall);
+        $endpointAttributeClasses = '';
+        foreach ($endpointAnnotations as $endpointAnnotation) {
+            $endpointAttributeClasses .= $endpointAnnotation::class . '|';
+        }
+
+        self::$cutsOfInterfaces ??= new WeakMap();
+        $cutsOfInterface = self::$cutsOfInterfaces[$interfaceToCall] ?? [];
+        if (isset($cutsOfInterface[$this->expression][$endpointAttributeClasses])) {
+            return $cutsOfInterface[$this->expression][$endpointAttributeClasses];
+        }
+
+        $cutsOfInterface[$this->expression][$endpointAttributeClasses] = $this->parsedExpression->doesItCutWith($endpointAnnotations, $interfaceToCall);
+        self::$cutsOfInterfaces[$interfaceToCall] = $cutsOfInterface;
+
+        return $cutsOfInterface[$this->expression][$endpointAttributeClasses];
     }
 
     private static function hasConverter(array $parameterConverters, mixed $interfaceParameter): bool

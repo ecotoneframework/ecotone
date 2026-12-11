@@ -46,7 +46,7 @@ interface GatheredGroupStore
 
     public function discard(string $groupId): void;
 
-    public function cleanupClosedGroups(int $closedAtOrBefore): void;
+    public function removeExpiredGroups(int $closedAtOrBefore): void;
 
     /** @return list<array{groupId: string, endpointId: string, groupKey: ?string, state: string, expectedSize: ?int, recorded: int, missingPartNumbers: list<int>, latePartCount: int, openedAt: int, deadline: ?int, closedAt: ?int, releaseReason: ?string, correlationId: ?string}> */
     public function listOpenGroups(string $endpointId): array;

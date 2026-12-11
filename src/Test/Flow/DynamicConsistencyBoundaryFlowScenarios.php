@@ -22,6 +22,7 @@ use Ecotone\Test\Flow\Fixture\FlowCourseDefined;
 use Ecotone\Test\Flow\Fixture\FlowDefineCourse;
 use Ecotone\Test\Flow\Fixture\FlowEnrolStudent;
 use Ecotone\Test\Flow\Fixture\FlowEnrolStudentTwice;
+use Ecotone\Test\Flow\Fixture\FlowReadonlyCourseCapacity;
 use Ecotone\Test\Flow\Fixture\FlowStudentEnrolled;
 use Ecotone\Tracing\DynamicConsistencyBoundarySpanAttributes;
 
@@ -37,6 +38,7 @@ final class DynamicConsistencyBoundaryFlowScenarios
     {
         return [
             self::decisionLoadedBeforeTheHandlerAndAppendedConditionally(),
+            self::readonlyDecisionModelFoldedByTheStateEachApplyReturns(),
             self::eventSourcedAggregateSavedAsAConditionalAppend(),
             self::conflictingAppendFailsWithTheConflictRecorded(),
             self::handlerOutsideTheBoundaryRecordsNoBoundarySpans(),
@@ -56,6 +58,39 @@ final class DynamicConsistencyBoundaryFlowScenarios
                     ExpectedSpan::named('send command')->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => FlowEnrolStudent::class])->containing(
                         ExpectedSpan::named('Decision Models: class@anonymous::enrol')->ofKind(SpanKind::Internal)->withAttributes([
                             DynamicConsistencyBoundarySpanAttributes::MODELS => FlowCourseCapacity::class,
+                            DynamicConsistencyBoundarySpanAttributes::TAGS => 'course:course-1',
+                            DynamicConsistencyBoundarySpanAttributes::CAPTURED_VERSIONS => 'course:course-1=1',
+                            DynamicConsistencyBoundarySpanAttributes::AGGREGATES => '',
+                            DynamicConsistencyBoundarySpanAttributes::EVENTS_FOLDED => 1,
+                        ]),
+                        ExpectedSpan::named('process class@anonymous::enrol'),
+                        self::conditionalAppend(SpanStatus::Ok),
+                        ExpectedSpan::named('send event')->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => FlowStudentEnrolled::class]),
+                    ),
+                )
+                ->withNoOtherSpans(),
+        ]);
+    }
+
+    private static function readonlyDecisionModelFoldedByTheStateEachApplyReturns(): FlowScenario
+    {
+        $enrolments = new class () {
+            #[CommandHandler]
+            public function enrol(FlowEnrolStudent $command, FlowReadonlyCourseCapacity $course): array
+            {
+                return $course->seatsTaken < $course->capacity ? [new FlowStudentEnrolled($command->courseId, $command->studentId)] : [];
+            }
+        };
+
+        return new FlowScenario('readonly decision model folded by the state each apply returns', [$enrolments::class, FlowEnrolStudent::class, FlowReadonlyCourseCapacity::class, FlowCourseDefined::class, FlowStudentEnrolled::class], [$enrolments], [DynamicConsistencyBoundaryConfiguration::createWithDefaults()], [
+            FlowStage::when(function (FlowTestSupport $ecotone, array $metadata): void {
+                $ecotone->withEvents([new FlowCourseDefined('course-1', 5)]);
+                $ecotone->sendCommand(new FlowEnrolStudent('course-1', 'student-1'), $metadata);
+            })
+                ->expect(
+                    ExpectedSpan::named('send command')->withAttributes([SpanAttribute::MESSAGING_DESTINATION_NAME => FlowEnrolStudent::class])->containing(
+                        ExpectedSpan::named('Decision Models: class@anonymous::enrol')->ofKind(SpanKind::Internal)->withAttributes([
+                            DynamicConsistencyBoundarySpanAttributes::MODELS => FlowReadonlyCourseCapacity::class,
                             DynamicConsistencyBoundarySpanAttributes::TAGS => 'course:course-1',
                             DynamicConsistencyBoundarySpanAttributes::CAPTURED_VERSIONS => 'course:course-1=1',
                             DynamicConsistencyBoundarySpanAttributes::AGGREGATES => '',

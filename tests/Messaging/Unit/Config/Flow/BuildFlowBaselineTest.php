@@ -57,6 +57,7 @@ final class BuildFlowBaselineTest extends TestCase
         self::assertSame('kept', $second['notes.txt']);
         unset($second['notes.txt']);
         self::assertSame($first, $second);
+        self::assertSame($first, FlowScenarioRecorder::filesOfTheCatalogueRecordedAgain());
         self::assertArrayHasKey('projection-rebuilt-asynchronously.json', $first);
         $rebuild = json_decode($first['projection-rebuilt-asynchronously.json'], true, flags: JSON_THROW_ON_ERROR);
         self::assertSame('projection rebuilt asynchronously', $rebuild['scenario']);

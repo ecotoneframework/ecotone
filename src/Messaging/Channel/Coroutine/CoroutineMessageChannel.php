@@ -8,13 +8,14 @@ use Closure;
 use DateTimeInterface;
 use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Scheduling\DatePoint;
 use Ecotone\Api\Scheduling\Duration;
 use Ecotone\Api\Scheduling\SleepInterface;
 use Ecotone\Messaging\Channel\ConsumedInTheSendingProcess;
+use Ecotone\Messaging\Channel\MessagePriority;
 use Ecotone\Messaging\Channel\QueueChannel;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Psr\Container\ContainerInterface;
 use Swoole\Coroutine;
 use Swoole\Event;
@@ -84,6 +85,11 @@ final class CoroutineMessageChannel extends QueueChannel implements ConsumedInTh
                 $this->consumers--;
             }
         });
+    }
+
+    protected function store(Message $message): void
+    {
+        array_splice($this->queue, MessagePriority::positionAmong($this->queue, $message), 0, [$message]);
     }
 
     private function hasWaitingMessage(): bool

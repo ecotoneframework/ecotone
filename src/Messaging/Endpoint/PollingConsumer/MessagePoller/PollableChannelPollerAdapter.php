@@ -6,10 +6,10 @@ namespace Ecotone\Messaging\Endpoint\PollingConsumer\MessagePoller;
 
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Messaging\MessagePoller;
 use Ecotone\Api\Messaging\PollableChannel;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * Class PollingConsumerTaskExecutor

@@ -92,7 +92,7 @@ class ProjectingTest extends TestCase
 
         // Then it is not handled until async channel is run
         $this->assertCount(0, $projection->handledEvents);
-        $ecotone->run('async', ExecutionPollingMetadata::createWithTestingSetup());
+        $ecotone->run('async', ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         $this->assertCount(1, $projection->handledEvents);
     }
 
@@ -215,7 +215,7 @@ class ProjectingTest extends TestCase
         $ecotone->publishEventWithRouting('trigger', metadata: ['partitionHeader' => '1']);
 
         $this->assertCount(0, $projection->handledEvents);
-        $ecotone->run('async', ExecutionPollingMetadata::createWithTestingSetup());
+        $ecotone->run('async', ExecutionPollingMetadata::createWithFinishWhenNoMessages());
         $this->assertCount(2, $projection->handledEvents);
     }
 

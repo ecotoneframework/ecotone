@@ -11,6 +11,7 @@ use Ecotone\Api\Attribute\CommandHandler;
 use Ecotone\Api\Attribute\EventSourcingAggregate;
 use Ecotone\Api\Attribute\Fetch;
 use Ecotone\Api\Attribute\Identifier;
+use Ecotone\Api\Attribute\InitialState;
 use Ecotone\Api\Attribute\InternalHandler;
 use Ecotone\Api\Attribute\QueryHandler;
 use Ecotone\Api\Attribute\Router;
@@ -186,6 +187,20 @@ final class ExecutionRecordingCoverageTest extends TracingTestCase
 
         self::assertNotEmpty(array_filter($lines, fn (string $line): bool => str_starts_with($line, 'repository finds ExecutionRecordedEventSourcedOrder')));
         self::assertStep($lines, 'apply ExecutionRecordedOrderWasPlaced to ExecutionRecordedEventSourcedOrder', ['service: EnterpriseAggregateMethodInvoker']);
+    }
+
+    public function test_a_readonly_aggregate_is_folded_by_the_state_each_apply_returns_while_recorded(): void
+    {
+        $changes = null;
+        $lines = $this->recorded([ExecutionRecordedReadonlyOrder::class, ExecutionRecordedOrderWasPlaced::class, ExecutionRecordedOrderWasChanged::class], [], [], function (FlowTestSupport $ecotone) use (&$changes): void {
+            $ecotone->sendCommandWithRouting('readonly_order.place', ['orderId' => 'order-1']);
+            $ecotone->sendCommandWithRouting('readonly_order.change', metadata: ['aggregate.id' => 'order-1']);
+            $ecotone->sendCommandWithRouting('readonly_order.change', metadata: ['aggregate.id' => 'order-1']);
+            $changes = $ecotone->sendQueryWithRouting('readonly_order.changes', metadata: ['aggregate.id' => 'order-1']);
+        }, licenceKey: null);
+
+        self::assertSame(2, $changes);
+        self::assertStep($lines, 'apply ExecutionRecordedOrderWasChanged to ExecutionRecordedReadonlyOrder', ['service: OpenCoreAggregateMethodInvoker']);
     }
 
     public function test_a_handler_fetching_an_aggregate_runs_the_same_while_recorded(): void
@@ -432,6 +447,59 @@ final class ExecutionRecordedEventSourcedOrder
     public function applyPlaced(ExecutionRecordedOrderWasPlaced $event): void
     {
         $this->orderId = $event->orderId;
+    }
+}
+
+#[EventSourcingAggregate]
+final readonly class ExecutionRecordedReadonlyOrder
+{
+    public function __construct(
+        #[Identifier] public string $orderId,
+        public int $changes,
+    ) {
+    }
+
+    #[InitialState]
+    public static function initialState(): self
+    {
+        return new self('', 0);
+    }
+
+    #[CommandHandler('readonly_order.place')]
+    public static function place(array $command): array
+    {
+        return [new ExecutionRecordedOrderWasPlaced($command['orderId'])];
+    }
+
+    #[CommandHandler('readonly_order.change')]
+    public function change(): array
+    {
+        return [new ExecutionRecordedOrderWasChanged($this->orderId)];
+    }
+
+    #[QueryHandler('readonly_order.changes')]
+    public function changes(): int
+    {
+        return $this->changes;
+    }
+
+    #[Apply]
+    public static function placed(ExecutionRecordedOrderWasPlaced $event, self $state): self
+    {
+        return new self($event->orderId, 0);
+    }
+
+    #[Apply]
+    public static function changed(ExecutionRecordedOrderWasChanged $event, self $state): self
+    {
+        return new self($state->orderId, $state->changes + 1);
+    }
+}
+
+final class ExecutionRecordedOrderWasChanged
+{
+    public function __construct(public readonly string $orderId)
+    {
     }
 }
 

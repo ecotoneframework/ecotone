@@ -9,7 +9,10 @@ use Ecotone\AnnotationFinder\AnnotatedMethod;
 use Ecotone\AnnotationFinder\AnnotationFinder;
 use Ecotone\Api\Attribute\Aggregate;
 use Ecotone\Api\Attribute\CommandHandler;
+use Ecotone\Api\Attribute\DecisionModel;
 use Ecotone\Api\Attribute\EventHandler;
+use Ecotone\Api\Attribute\EventSourcingAggregate;
+use Ecotone\Api\Attribute\InitialState;
 use Ecotone\Api\Attribute\ModuleAnnotation;
 use Ecotone\Api\Attribute\NamedEvent;
 use Ecotone\Api\Attribute\QueryHandler;
@@ -18,6 +21,7 @@ use Ecotone\Api\Attribute\Repository;
 use Ecotone\Api\Attribute\Splitter;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Modelling\EventSourcedRepository;
 use Ecotone\Api\Modelling\StateStoredRepository;
 use Ecotone\EventSourcing\Mapping\EventMapper;
@@ -51,7 +55,6 @@ use Ecotone\Messaging\Handler\Transformer\TransformerProcessorBuilder;
 use Ecotone\Messaging\Handler\Type;
 use Ecotone\Messaging\MessageConverter\DefaultHeaderMapper;
 use Ecotone\Messaging\Support\Assert;
-use Ecotone\Messaging\Support\MessageBuilder;
 use Ecotone\Modelling\AggregateFlow\AggregateIdMetadataConverter;
 use Ecotone\Modelling\AggregateFlow\CallAggregate\CallAggregateServiceBuilder;
 use Ecotone\Modelling\AggregateFlow\LoadAggregate\LoadAggregateMode;
@@ -68,6 +71,7 @@ use Ecotone\Modelling\Config\Routing\BusRoutingMapBuilder;
 use Ecotone\Modelling\Config\Routing\RoutingEvent;
 use Ecotone\Modelling\Config\Routing\RoutingEventHandler;
 use Ecotone\Modelling\EventSourcingExecutor\ApplyMethodExecutorBuilder;
+use Ecotone\Modelling\EventSourcingExecutor\ApplyStyle;
 use Ecotone\Modelling\EventSourcingExecutor\EnterpriseAggregateMethodInvoker;
 use Ecotone\Modelling\EventSourcingExecutor\GroupedEventSourcingExecutor;
 use Ecotone\Modelling\EventSourcingExecutor\OpenCoreAggregateMethodInvoker;
@@ -129,6 +133,14 @@ final class AggregateModule implements AnnotationModule, RoutingEventHandler
             }
 
             $aggregateRepositoryReferenceNames[$aggregateRepositoryClass] = AnnotatedDefinitionReference::getReferenceForClassName($annotationRegistrationService, $aggregateRepositoryClass);
+        }
+
+        foreach ($annotationRegistrationService->findAnnotatedMethods(InitialState::class) as $initialStateMethod) {
+            ApplyStyle::assertInitialStateIsDeclaredWhereItIsCalled(
+                initialStateMethod: $interfaceToCallRegistry->getFor($initialStateMethod->getClassName(), $initialStateMethod->getMethodName()),
+                classDefinition: $interfaceToCallRegistry->getClassDefinitionFor(Type::object($initialStateMethod->getClassName())),
+                classAttributesCallingInitialState: [EventSourcingAggregate::class, DecisionModel::class],
+            );
         }
 
         $aggregateClasses = $annotationRegistrationService->findAnnotatedClasses(Aggregate::class);
@@ -365,6 +377,12 @@ final class AggregateModule implements AnnotationModule, RoutingEventHandler
         $eventSourcingExecutors = [];
         foreach ($this->aggregateClassDefinitions as $aggregateClassDefinition) {
             if ($aggregateClassDefinition->isEventSourced()) {
+                if (! $messagingConfiguration->isRunningForEnterpriseLicence()) {
+                    ApplyStyle::assertNoMetadataReadWithoutLicenceByApplyReturningNextState(
+                        $interfaceToCallRegistry->getClassDefinitionFor(Type::object($aggregateClassDefinition->getClassName())),
+                        $interfaceToCallRegistry,
+                    );
+                }
                 $eventSourcingExecutors[$aggregateClassDefinition->getClassName()] = ApplyMethodExecutorBuilder::createFor(
                     $interfaceToCallRegistry->getClassDefinitionFor(Type::object($aggregateClassDefinition->getClassName())),
                     $interfaceToCallRegistry

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Ecotone\Messaging\Handler\Gateway;
 
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Handler\MethodArgument;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * Interface ParameterDefinition

@@ -7,6 +7,7 @@ namespace Ecotone\Messaging\Channel\Coroutine;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\Messaging\Message;
+use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Messaging\MessagePoller;
 use Ecotone\Messaging\Config\ConfigurationException;
@@ -14,7 +15,6 @@ use Ecotone\Messaging\Endpoint\EndpointRunner;
 use Ecotone\Messaging\Endpoint\PollingConsumer\AsyncHandlerAnnotationRegistry;
 use Ecotone\Messaging\Endpoint\PollingConsumer\InterceptedConsumerRunner;
 use Ecotone\Messaging\Handler\Recoverability\DeadLetterChannels;
-use Ecotone\Messaging\Support\MessageBuilder;
 
 /**
  * licence Enterprise

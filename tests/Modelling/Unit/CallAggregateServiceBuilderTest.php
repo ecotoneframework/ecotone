@@ -42,8 +42,6 @@ class CallAggregateServiceBuilderTest extends TestCase
             [AggregateWithoutMessageClassesExample::class, InMemoryStateStoredRepository::class],
             [InMemoryStateStoredRepository::createWith([AggregateWithoutMessageClassesExample::create($id = 1)])],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
-            addInMemoryEventSourcedRepository: false,
         )
             ->sendCommandWithRouting('doSomething', metadata: ['aggregate.id' => $id]);
 

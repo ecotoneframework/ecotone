@@ -20,7 +20,6 @@ final class TestConfiguration
         public readonly ?MediaType $pollableChannelMediaTypeConversion,
         public readonly string $channelToConvertOn,
         public readonly array $spiedChannelNames,
-        public readonly bool $inMemoryConsumerPositionTracker,
         public readonly bool $databaseTablesSetUpOnBootstrap,
         public readonly ?DateTimeImmutable $timeAt,
         public readonly bool $defaultInstantRetries,
@@ -29,7 +28,7 @@ final class TestConfiguration
 
     public static function createWithDefaults(): self
     {
-        return new self(true, null, '', [], true, true, null, true);
+        return new self(failOnNotFoundHandler: true, pollableChannelMediaTypeConversion: null, channelToConvertOn: '', spiedChannelNames: [], databaseTablesSetUpOnBootstrap: true, timeAt: null, defaultInstantRetries: true);
     }
 
     public function withTimeAt(DateTimeImmutable $time): self
@@ -57,11 +56,6 @@ final class TestConfiguration
         }
 
         return new self(...[...get_object_vars($this), 'spiedChannelNames' => [...$this->spiedChannelNames, $channelName]]);
-    }
-
-    public function withInMemoryConsumerPositionTracker(bool $enabled): self
-    {
-        return new self(...[...get_object_vars($this), 'inMemoryConsumerPositionTracker' => $enabled]);
     }
 
     public function withDatabaseTablesSetUpOnBootstrap(bool $enabled): self

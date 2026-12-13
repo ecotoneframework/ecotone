@@ -37,8 +37,6 @@ class AggregateRepositoriesTest extends TestCase
                 [InMemoryStateStoredRepository::class => InMemoryStateStoredRepository::createEmpty()],
                 extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
                 enabledModules: [],
-                addInMemoryStateStoredRepository: false,
-                addInMemoryEventSourcedRepository: false,
             )
             ->sendCommandWithRouting('order.register', new PlaceOrder('123'))
             ->run('orders')
@@ -53,73 +51,58 @@ class AggregateRepositoriesTest extends TestCase
                 [Job::class, InMemoryEventSourcedRepository::class],
                 [InMemoryEventSourcedRepository::class => InMemoryEventSourcedRepository::createEmpty()],
                 enabledModules: [],
-                addInMemoryStateStoredRepository: false,
-                addInMemoryEventSourcedRepository: false,
             )
                 ->sendCommand(new StartJob('123'))
                 ->getAggregate(Job::class, '123')
         );
     }
 
-    public function test_throwing_if_no_event_sourced_repository_available_and_multiple_state_based_repositories_are(): void
+    public function test_application_refuses_event_sourced_aggregate_when_only_state_stored_repository_is_registered(): void
+    {
+        $ecotone = EcotoneLite::bootstrap(
+            [Job::class, InMemoryStateStoredRepository::class],
+            [InMemoryStateStoredRepository::class => InMemoryStateStoredRepository::createEmpty()],
+            enabledModules: [],
+        );
+
+        $this->expectExceptionMessage('There is no repository available for aggregate: ' . Job::class);
+
+        $ecotone->getCommandBus()->send(new StartJob('123'));
+    }
+
+    public function test_application_refuses_state_stored_aggregate_when_only_event_sourced_repository_is_registered(): void
+    {
+        $ecotone = EcotoneLite::bootstrap(
+            [Appointment::class, InMemoryEventSourcedRepository::class],
+            [InMemoryEventSourcedRepository::class => InMemoryEventSourcedRepository::createEmpty()],
+            enabledModules: [],
+        );
+
+        $this->expectExceptionMessage('There is no repository available for aggregate: ' . Appointment::class);
+
+        $ecotone->getCommandBus()->send(new CreateAppointmentCommand('123', 1));
+    }
+
+    public function test_flow_test_keeps_event_sourced_aggregate_in_memory_when_only_state_stored_repository_is_registered(): void
     {
         $ecotone = EcotoneLite::bootstrapFlowTesting(
             [Job::class, InMemoryStateStoredRepository::class],
             [InMemoryStateStoredRepository::class => InMemoryStateStoredRepository::createEmpty()],
             enabledModules: [],
-            addInMemoryEventSourcedRepository: false,
         );
 
-        self::expectException(InvalidArgumentException::class);
-
-        $ecotone->sendCommand(new StartJob('123'));
+        self::assertNotNull($ecotone->sendCommand(new StartJob('123'))->getAggregate(Job::class, '123'));
     }
 
-    public function test_throwing_error_if_no_standard_repository_available_and_multiple_event_sourced_repositories(): void
+    public function test_flow_test_keeps_state_stored_aggregate_in_memory_when_only_event_sourced_repository_is_registered(): void
     {
         $ecotone = EcotoneLite::bootstrapFlowTesting(
-            [Order::class, InMemoryEventSourcedRepository::class],
+            [Appointment::class, InMemoryEventSourcedRepository::class],
             [InMemoryEventSourcedRepository::class => InMemoryEventSourcedRepository::createEmpty()],
-            extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
         );
 
-        self::expectException(InvalidArgumentException::class);
-
-        $ecotone
-            ->sendCommandWithRouting('order.register', new PlaceOrder('123'))
-            ->run('orders');
-    }
-
-    public function test_throwing_exception_if_only_event_soured_repository_available_for_standard_aggregate()
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        EcotoneLite::bootstrapFlowTesting(
-            [Order::class, InMemoryEventSourcedRepository::class],
-            [InMemoryEventSourcedRepository::class => InMemoryEventSourcedRepository::createEmpty()],
-            extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
-            enabledModules: [],
-            addInMemoryStateStoredRepository: false,
-            addInMemoryEventSourcedRepository: false,
-        )
-            ->sendCommandWithRouting('order.register', new PlaceOrder('123'))
-            ->run('orders');
-    }
-
-    public function test_throwing_exception_if_only_standard_repository_available_for_event_sourced_aggregate()
-    {
-        $this->expectException(InvalidArgumentException::class);
-
-        EcotoneLite::bootstrapFlowTesting(
-            [Job::class, InMemoryStateStoredRepository::class],
-            [InMemoryStateStoredRepository::class => InMemoryStateStoredRepository::createEmpty()],
-            enabledModules: [],
-            addInMemoryStateStoredRepository: false,
-            addInMemoryEventSourcedRepository: false,
-        )
-            ->sendCommand(new StartJob('123'));
+        self::assertNotNull($ecotone->sendCommand(new CreateAppointmentCommand('123', 1))->getAggregate(Appointment::class, '123'));
     }
 
     public function test_returning_standard_repository_in_case_there_are_two_types()
@@ -133,8 +116,6 @@ class AggregateRepositoriesTest extends TestCase
                 ],
                 extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
                 enabledModules: [],
-                addInMemoryStateStoredRepository: false,
-                addInMemoryEventSourcedRepository: false,
             )
                 ->sendCommandWithRouting('order.register', new PlaceOrder('123'))
                 ->run('orders')
@@ -153,8 +134,6 @@ class AggregateRepositoriesTest extends TestCase
                 ],
                 extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
                 enabledModules: [],
-                addInMemoryStateStoredRepository: false,
-                addInMemoryEventSourcedRepository: false,
             )
                 ->sendCommandWithRouting('order.register', new PlaceOrder('123'))
                 ->run('orders')
@@ -173,8 +152,6 @@ class AggregateRepositoriesTest extends TestCase
                 InMemoryArticleStateStoredRepository::class => $articleRepository,
             ],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
-            addInMemoryEventSourcedRepository: false,
         )
             ->sendCommand(PublishArticleCommand::createWith('test', 'title', 'test'));
 
@@ -195,8 +172,6 @@ class AggregateRepositoriesTest extends TestCase
             ],
             extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
-            addInMemoryEventSourcedRepository: false,
         )
             ->sendCommandWithRouting('order.register', new PlaceOrder('123'))
             ->run('orders')
@@ -210,8 +185,6 @@ class AggregateRepositoriesTest extends TestCase
                 [Appointment::class],
                 extensionObjects: [AppointmentRepositoryBuilder::createEmpty()],
                 enabledModules: [],
-                addInMemoryStateStoredRepository: false,
-                addInMemoryEventSourcedRepository: false,
             )
                 ->sendCommand(new CreateAppointmentCommand('123', 1))
                 ->getAggregate(Appointment::class, '123')

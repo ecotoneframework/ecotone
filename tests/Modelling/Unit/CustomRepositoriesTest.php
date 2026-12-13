@@ -35,7 +35,6 @@ final class CustomRepositoriesTest extends BaseEcotoneTestCase
             [Article::class, ArticleRepository::class, RepositoryBusinessInterface::class, Page::class, Author::class],
             [ArticleRepository::class => $articleRepository],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
         );
 
         $this->verify(Article::create('123'), $ecotoneLite, 'create.article', Article::class, $articleRepository);
@@ -57,7 +56,6 @@ final class CustomRepositoriesTest extends BaseEcotoneTestCase
                 PageRepository::class => $pageRepository,
             ],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
         );
 
         $this->verify(Article::create('123'), $ecotoneLite, 'create.article', Article::class, $articleRepository);
@@ -72,7 +70,7 @@ final class CustomRepositoriesTest extends BaseEcotoneTestCase
         );
     }
 
-    public function test_default_repository_is_used_when_multiple_repositories_are_registered_for_different_standard_aggregate()
+    public function test_aggregate_is_refused_when_none_of_the_registered_repositories_takes_it(): void
     {
         $articleRepository = ArticleRepository::createEmpty();
         $pageRepository = PageRepository::createEmpty();
@@ -84,10 +82,18 @@ final class CustomRepositoriesTest extends BaseEcotoneTestCase
                 PageRepository::class => $pageRepository,
             ],
             enabledModules: [],
-            addInMemoryStateStoredRepository: true,
         );
 
-        $this->verify(Author::create('123'), $ecotoneLite, 'create.author', Author::class, null);
+        $this->expectExceptionMessage(
+            'There is no repository available for aggregate: ' . Author::class . '. '
+            . 'No registered repository takes it: either none is registered for this kind of aggregate (state-stored or event-sourced), or several are, so each decides in canHandle() which aggregates it keeps, and none of them took this one. '
+            . 'Either register a #[Repository] service whose canHandle() returns true for this class, '
+            . 'or for an event-sourced aggregate enable ModulePackageList::EVENT_SOURCING_PACKAGE, whose event store keeps it when no other event-sourced repository is registered, '
+            . 'or for a state-stored aggregate name the class where a repository is configured, as in DbalConfiguration::withDoctrineORMRepositories(true, [' . Author::class . '::class]), '
+            . 'or enable DbalConfiguration::withDocumentStore(enableDocumentStoreStateStoredRepository: true) without documentStoreRelatedAggregates, which keeps every state-stored aggregate the other repositories leave.'
+        );
+
+        $ecotoneLite->sendCommandWithRouting('create.author', '123');
     }
 
     #[DataProvider('enterpriseMode')]

@@ -84,8 +84,8 @@ final class PulseFlowVersionsTest extends TestCase
                 'queryId' => 'query-1',
                 'configured' => true,
                 'versions' => [
-                    ['label' => '1.0.0', 'storedAt' => '2026-10-20T12:00:00+00:00', 'nodes' => 4, 'edges' => 2],
-                    ['label' => '1.1.0', 'storedAt' => '2026-10-20T13:00:00+00:00', 'nodes' => 4, 'edges' => 2],
+                    ['label' => '1.0.0', 'storedAt' => '2026-10-20T12:00:00+00:00', 'nodes' => 2, 'edges' => 1],
+                    ['label' => '1.1.0', 'storedAt' => '2026-10-20T13:00:00+00:00', 'nodes' => 2, 'edges' => 1],
                 ],
             ],
             json_decode($pulse->replies[0], true, flags: JSON_THROW_ON_ERROR),

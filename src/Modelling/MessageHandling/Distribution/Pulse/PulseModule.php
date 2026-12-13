@@ -69,7 +69,7 @@ use Ecotone\Test\LicenceTesting;
  */
 final class PulseModule implements AnnotationModule
 {
-    private const IMPLIED_SERVICE_MAP_REFERENCE = 'ecotone.pulse.distributed_bus';
+    public const IMPLIED_SERVICE_MAP_REFERENCE = 'ecotone.pulse.distributed_bus';
 
     /**
      * @param string[] $asynchronousHandlerChannels
@@ -386,6 +386,21 @@ final class PulseModule implements AnnotationModule
         }
 
         return null;
+    }
+
+    /**
+     * @param object[] $extensionObjects
+     * @return array{service: string, channel: string}|null
+     */
+    public static function replyRouteOf(array $extensionObjects): ?array
+    {
+        $configurations = ExtensionObjectResolver::resolve(PulseConfiguration::class, $extensionObjects);
+        if (count($configurations) !== 1) {
+            return null;
+        }
+        $mappedChannel = self::mappedChannelOf(ExtensionObjectResolver::resolve(DistributedServiceMap::class, $extensionObjects), $configurations[0]->pulseServiceName);
+
+        return ['service' => $configurations[0]->pulseServiceName, 'channel' => $mappedChannel ?? $configurations[0]->replyChannel ?? $configurations[0]->pulseServiceName];
     }
 
     /**

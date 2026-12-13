@@ -30,6 +30,7 @@ use Ecotone\Messaging\Config\ModuleReferenceSearchService;
 use Ecotone\Messaging\Config\ServiceCacheConfiguration;
 use Ecotone\Messaging\Handler\InterfaceToCallRegistry;
 use Ecotone\Modelling\MessageHandling\Distribution\Pulse\PulseFeature;
+use Ecotone\Modelling\MessageHandling\Distribution\Pulse\PulseModule;
 
 /**
  * licence Enterprise
@@ -157,8 +158,9 @@ final class McpModule implements AnnotationModule
     private static function asynchronousTransports(array $extensionObjects): array
     {
         $transports = [];
+        $pulseReplyChannel = PulseModule::replyRouteOf($extensionObjects)['channel'] ?? null;
         foreach (ExtensionObjectResolver::resolve(MessageChannelBuilder::class, $extensionObjects) as $channelBuilder) {
-            if ($channelBuilder->isPollable()) {
+            if ($channelBuilder->isPollable() && $channelBuilder->getMessageChannelName() !== $pulseReplyChannel) {
                 $transports[$channelBuilder->getMessageChannelName()] = $channelBuilder instanceof TransportTypedMessageChannelBuilder ? $channelBuilder->transportType() : substr((string) strrchr('\\' . $channelBuilder::class, '\\'), 1);
             }
         }

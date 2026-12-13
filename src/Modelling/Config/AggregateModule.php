@@ -79,6 +79,7 @@ use Ecotone\Modelling\FetchAggregate;
 use Ecotone\Modelling\Repository\AggregateRepositoryBuilder;
 use Ecotone\Modelling\Repository\StateStoredRepositoryAdapterBuilder;
 use Ecotone\Modelling\RepositoryBuilder;
+use Ecotone\Modelling\RepositoryUsedWhenNoneIsConfigured;
 use Symfony\Component\Uid\Uuid;
 
 #[ModuleAnnotation]
@@ -278,6 +279,7 @@ final class AggregateModule implements AnnotationModule, RoutingEventHandler
 
         $repositories = $this->aggregateRepositoryReferenceNames;
         $aggregateRepositoryBuilders = [];
+        $flowTestInMemoryRepositories = [];
         foreach ($moduleExtensions as $aggregateRepositoryBuilder) {
             if ($aggregateRepositoryBuilder instanceof AggregateRepositoryBuilder) {
                 $aggregateRepositoryBuilders[] = $aggregateRepositoryBuilder;
@@ -286,12 +288,16 @@ final class AggregateModule implements AnnotationModule, RoutingEventHandler
                 $referenceId = Uuid::v7()->toRfc4122();
                 $moduleReferenceSearchService->store($referenceId, $aggregateRepositoryBuilder);
                 $repositories[$referenceId] = $referenceId;
+                if ($aggregateRepositoryBuilder instanceof RepositoryUsedWhenNoneIsConfigured && $aggregateRepositoryBuilder->isUsedOnlyWhenNoRepositoryIsConfigured()) {
+                    $flowTestInMemoryRepositories[] = $referenceId;
+                }
             }
         }
 
         $messagingConfiguration->addCompilerPass(new AggregateRepositoriesCompilerPass(
-            $repositories,
-            $aggregateRepositoryBuilders
+            aggregateRepositoryReferenceNames: $repositories,
+            aggregateRepositoryBuilders: $aggregateRepositoryBuilders,
+            flowTestInMemoryRepositoryReferenceNames: $flowTestInMemoryRepositories,
         ));
 
         $this->registerForDirectLoadAndSaveOfAggregate($interfaceToCallRegistry, $messagingConfiguration);

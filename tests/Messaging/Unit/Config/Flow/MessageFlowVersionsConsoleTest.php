@@ -325,7 +325,7 @@ final class MessageFlowVersionsConsoleTest extends TestCase
         $ecotone->runConsoleCommand('ecotone:flow:compare', ['format' => 'json']);
 
         $comparison = json_decode($ecotone->getInMemoryConsoleWriter()->getWrittenContent(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame(['from', 'to', 'added', 'removed', 'changed'], array_keys($comparison));
+        self::assertSame(['from', 'to', 'added', 'removed', 'changed', 'notListed'], array_keys($comparison));
         self::assertSame('1.0.0', $comparison['from']);
         self::assertNull($comparison['to']);
         self::assertContains('message:flow.refund', array_column($comparison['added']['nodes'], 'id'));

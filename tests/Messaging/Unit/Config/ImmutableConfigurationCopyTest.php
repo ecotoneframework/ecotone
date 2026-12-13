@@ -122,13 +122,12 @@ final class ImmutableConfigurationCopyTest extends TestCase
             ->withFailOnNotFoundHandler(false)
             ->withMediaTypeConversion('orders', MediaType::createApplicationJson())
             ->withSpyOnChannel('audit')
-            ->withInMemoryConsumerPositionTracker(false)
             ->withDatabaseTablesSetUpOnBootstrap(false)
             ->withTimeAt(new DateTimeImmutable('2024-03-01 10:00:00'))
             ->withDefaultInstantRetries(false);
 
         self::assertSame(
-            ['failOnNotFoundHandler', 'pollableChannelMediaTypeConversion', 'channelToConvertOn', 'spiedChannelNames', 'inMemoryConsumerPositionTracker', 'databaseTablesSetUpOnBootstrap', 'timeAt', 'defaultInstantRetries'],
+            ['failOnNotFoundHandler', 'pollableChannelMediaTypeConversion', 'channelToConvertOn', 'spiedChannelNames', 'databaseTablesSetUpOnBootstrap', 'timeAt', 'defaultInstantRetries'],
             array_keys(get_object_vars($original)),
         );
         self::assertCopyChangesOnly($original, fn (TestConfiguration $configuration) => $configuration->withFailOnNotFoundHandler(true), ['failOnNotFoundHandler' => true]);
@@ -138,7 +137,6 @@ final class ImmutableConfigurationCopyTest extends TestCase
             ['pollableChannelMediaTypeConversion' => MediaType::createApplicationXml(), 'channelToConvertOn' => 'payments', 'spiedChannelNames' => ['orders', 'audit', 'payments']],
         );
         self::assertCopyChangesOnly($original, fn (TestConfiguration $configuration) => $configuration->withSpyOnChannel('shipping'), ['spiedChannelNames' => ['orders', 'audit', 'shipping']]);
-        self::assertCopyChangesOnly($original, fn (TestConfiguration $configuration) => $configuration->withInMemoryConsumerPositionTracker(true), ['inMemoryConsumerPositionTracker' => true]);
         self::assertCopyChangesOnly($original, fn (TestConfiguration $configuration) => $configuration->withDatabaseTablesSetUpOnBootstrap(true), ['databaseTablesSetUpOnBootstrap' => true]);
         self::assertCopyChangesOnly($original, fn (TestConfiguration $configuration) => $configuration->withTimeAt(new DateTimeImmutable('2025-01-01 00:00:00')), ['timeAt' => new DateTimeImmutable('2025-01-01 00:00:00')]);
         self::assertCopyChangesOnly($original, fn (TestConfiguration $configuration) => $configuration->withDefaultInstantRetries(true), ['defaultInstantRetries' => true]);

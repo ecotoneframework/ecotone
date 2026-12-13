@@ -882,7 +882,6 @@ class ProjectingTest extends TestCase
             [$projection, $userlandPartitionProvider, $streamSource],
             extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('backfill_async')],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
             testConfiguration: \Ecotone\Api\ExtensionObject\TestConfiguration::createWithDefaults()->withSpyOnChannel('backfill_async'),
             licenceKey: LicenceTesting::VALID_LICENCE,
         );
@@ -945,7 +944,6 @@ class ProjectingTest extends TestCase
             [$projection, $userlandPartitionProvider, $streamSource],
             extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('backfill_async')],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
             testConfiguration: \Ecotone\Api\ExtensionObject\TestConfiguration::createWithDefaults()->withSpyOnChannel('backfill_async'),
             licenceKey: LicenceTesting::VALID_LICENCE,
         );
@@ -1091,7 +1089,6 @@ class ProjectingTest extends TestCase
             [],
             [$projection, $userlandStorage, $streamSource],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
             licenceKey: LicenceTesting::VALID_LICENCE,
         );
 

@@ -379,7 +379,6 @@ class SaveAggregateServiceBuilderTest extends TestCase
             [EventSourcingAggregateWithInternalRecorder::class, Something::class, SomethingWasCreated::class],
             [CustomEventSourcingRepository::class => $repository],
             enabledModules: [],
-            addInMemoryEventSourcedRepository: false,
         )
             ->sendCommand(new CreateAggregate($id = 1000));
 

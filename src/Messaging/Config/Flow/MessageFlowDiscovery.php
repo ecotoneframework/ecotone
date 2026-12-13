@@ -76,6 +76,7 @@ use Ecotone\Modelling\Config\MessageHandlerRoutingModule;
 use Ecotone\Modelling\Config\Routing\BusRoutingMap;
 use Ecotone\Modelling\Config\Routing\BusRoutingMapBuilder;
 use Ecotone\Modelling\DecisionModel\DecisionModelHandlers;
+use Ecotone\Modelling\MessageHandling\Distribution\Pulse\PulseModule;
 
 final class MessageFlowDiscovery
 {
@@ -97,6 +98,8 @@ final class MessageFlowDiscovery
     private array $namedEvents = [];
     /** @var array<string, AnnotatedFinding> */
     private array $handlerRegistrations = [];
+    /** @var array{service: string, channel: string}|null */
+    private ?array $pulseReplyRoute = null;
 
     private function __construct(
         private readonly AnnotationFinder $annotationFinder,
@@ -117,9 +120,12 @@ final class MessageFlowDiscovery
      */
     private function run(array $extensionObjects): DeclaredMessageFlow
     {
+        $this->pulseReplyRoute = PulseModule::replyRouteOf($extensionObjects);
         foreach (ExtensionObjectResolver::resolve(MessageChannelBuilder::class, $extensionObjects) as $channelBuilder) {
             $this->pollableChannels[$channelBuilder->getMessageChannelName()] = $channelBuilder->isPollable();
-            $this->channelNode($channelBuilder->getMessageChannelName());
+            if ($channelBuilder->getMessageChannelName() !== ($this->pulseReplyRoute['channel'] ?? null)) {
+                $this->channelNode($channelBuilder->getMessageChannelName());
+            }
         }
         foreach (ExtensionObjectResolver::resolve(CombinedMessageChannel::class, $extensionObjects) as $combinedChannel) {
             $this->combinedChannels[$combinedChannel->getReferenceName()] = $combinedChannel->combinedChannels;
@@ -159,10 +165,17 @@ final class MessageFlowDiscovery
     {
         $serviceName = ExtensionObjectResolver::resolveUnique(ServiceConfiguration::class, $extensionObjects, ServiceConfiguration::createWithDefaults())->serviceName;
         foreach (ExtensionObjectResolver::resolve(DistributedServiceMap::class, $extensionObjects) as $serviceMap) {
+            if ($serviceMap->getReferenceName() === PulseModule::IMPLIED_SERVICE_MAP_REFERENCE) {
+                continue;
+            }
+            $commandMapping = array_diff_key($serviceMap->commandMapping, [$this->pulseReplyRoute['service'] ?? '' => true]);
+            if ($commandMapping === [] && $serviceMap->eventSubscriptions === [] && $serviceMap->commandMapping !== []) {
+                continue;
+            }
             $bus = $this->distributedBusNode($serviceMap->getReferenceName());
             $subscriptions = array_map(fn (array $subscription) => $subscription['keys'], $serviceMap->eventSubscriptions);
-            $this->nodes[$bus->id] = $bus->withAttributes(['commandMapping' => $serviceMap->commandMapping, 'eventSubscriptions' => $subscriptions]);
-            foreach ($serviceMap->commandMapping as $targetService => $channelName) {
+            $this->nodes[$bus->id] = $bus->withAttributes(['commandMapping' => $commandMapping, 'eventSubscriptions' => $subscriptions]);
+            foreach ($commandMapping as $targetService => $channelName) {
                 $this->edges[] = new FlowEdge($bus->id, $this->channelNode($channelName)->id, FlowEdgeKind::SENDS_TO, ['targetService' => $targetService]);
                 if ($targetService === $serviceName) {
                     $this->edges[] = new FlowEdge($this->channelNode($channelName)->id, $bus->id, FlowEdgeKind::INPUT);
@@ -360,10 +373,9 @@ final class MessageFlowDiscovery
     private function connectSubscribedEventChannels(array $extensionObjects): void
     {
         foreach (ExtensionObjectResolver::resolve(DistributedServiceMap::class, $extensionObjects) as $serviceMap) {
-            $busId = $this->distributedBusNode($serviceMap->getReferenceName())->id;
             foreach ($serviceMap->eventSubscriptions as $channelName => $subscription) {
                 if ($this->subscribesToAnyOf($subscription['keys'])) {
-                    $this->edges[] = new FlowEdge($this->channelNode($channelName)->id, $busId, FlowEdgeKind::INPUT);
+                    $this->edges[] = new FlowEdge(from: $this->channelNode($channelName)->id, to: $this->distributedBusNode($serviceMap->getReferenceName())->id, kind: FlowEdgeKind::INPUT);
                 }
             }
         }

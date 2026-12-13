@@ -146,7 +146,7 @@ final class MessageFlowModule implements AnnotationModule
         foreach ([
             'store' => ['ecotone:flow:store', 'Stores the current message flow graph as a flow version under the given label, in the location of FlowVersionsConfiguration; --replace stores it again under a label that is already stored'],
             'versions' => ['ecotone:flow:versions', 'Lists the stored flow versions, from the earliest stored to the latest'],
-            'compare' => ['ecotone:flow:compare', 'Compares a stored flow version (the one stored most recently by default, or --from) with the current code (or with the stored version --to), and reports added, removed and changed parts of the message flow as text, JSON or Mermaid'],
+            'compare' => ['ecotone:flow:compare', 'Compares a stored flow version (the one stored most recently by default, or --from) with the current code (or with the stored version --to), and reports added, removed and changed parts of the message flow as text, JSON or Mermaid; channels and queries are left out unless --showChannels or --showQueries is passed, and --failOnChange fails on a change in them as well'],
         ] as $method => [$commandName, $description]) {
             [$messageHandlerBuilder, $consoleCommandConfiguration] = ConsoleCommandModule::prepareConsoleCommandForReference(
                 reference: new Reference($commands),

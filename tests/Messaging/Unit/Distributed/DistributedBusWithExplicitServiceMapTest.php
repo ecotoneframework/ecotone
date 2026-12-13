@@ -21,8 +21,6 @@ use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Config\ConfigurationException;
-use Ecotone\Messaging\Consumer\ConsumerPositionTracker;
-use Ecotone\Messaging\Consumer\InMemory\InMemoryConsumerPositionTracker;
 use Ecotone\Messaging\Support\LicensingException;
 use Ecotone\Modelling\MessageHandling\Distribution\UnknownDistributedDestination;
 use Ecotone\Test\ChannelTestSupport;
@@ -690,8 +688,6 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
      */
     public function test_streaming_channel_with_distributed_bus_using_service_map(): void
     {
-        $positionTracker = new InMemoryConsumerPositionTracker();
-
         // Publisher service
         $publisher = new class () {
             #[CommandHandler('publish.event')]
@@ -755,7 +751,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         // Publisher service
         $publisherService = EcotoneLite::bootstrapFlowTesting(
             [],
-            [$publisher, ConsumerPositionTracker::class => $positionTracker],
+            [$publisher],
             extensionObjects: [
                 $publisherStreamingChannel,
                 $queueChannelService0,
@@ -772,7 +768,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         // Consumer service 1
         $consumerService1 = EcotoneLite::bootstrapFlowTesting(
             [],
-            [$consumer1, ConsumerPositionTracker::class => $positionTracker],
+            [$consumer1],
             extensionObjects: [
                 $publisherStreamingChannel,
                 $queueChannelService0,
@@ -789,7 +785,7 @@ final class DistributedBusWithExplicitServiceMapTest extends TestCase
         // Consumer service 2
         $consumerService2 = EcotoneLite::bootstrapFlowTesting(
             [],
-            [$consumer2, ConsumerPositionTracker::class => $positionTracker],
+            [$consumer2],
             extensionObjects: [
                 $publisherStreamingChannel,
                 $queueChannelService0,

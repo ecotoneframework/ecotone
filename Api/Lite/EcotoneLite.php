@@ -87,8 +87,6 @@ final class EcotoneLite
         array                    $configurationVariables = [],
         ?string                  $pathToRootCatalog = null,
         bool                     $allowGatewaysToBeRegisteredInContainer = false,
-        bool                     $addInMemoryStateStoredRepository = true,
-        bool                     $addInMemoryEventSourcedRepository = true,
         ?TestConfiguration       $testConfiguration = null,
         ?DateTimeInterface       $initialTime = null,
         ?string                  $licenceKey = null,
@@ -97,9 +95,9 @@ final class EcotoneLite
         ?string                  $cacheDirectoryPath = null,
     ): FlowTestSupport {
         $bootstrapConfiguration = self::bootstrapConfiguration($extensionObjects, $enabledModules ?? self::installedModulePackageNames(), $licenceKey, $namespaces, $environment, $cacheDirectoryPath);
-        $bootstrapConfiguration = self::prepareForFlowTesting($bootstrapConfiguration, $addInMemoryStateStoredRepository, $testConfiguration, $initialTime);
+        $bootstrapConfiguration = self::prepareForFlowTesting($bootstrapConfiguration, $testConfiguration, $initialTime);
 
-        if ($addInMemoryEventSourcedRepository && ! $bootstrapConfiguration->isModulePackageEnabled(ModulePackageList::EVENT_SOURCING_PACKAGE) && ! $bootstrapConfiguration->hasExtensionObject(BaseEventSourcingConfiguration::class)) {
+        if (! $bootstrapConfiguration->isModulePackageEnabled(ModulePackageList::EVENT_SOURCING_PACKAGE) && ! $bootstrapConfiguration->hasExtensionObject(BaseEventSourcingConfiguration::class)) {
             $bootstrapConfiguration = $bootstrapConfiguration->addExtensionObject(InMemoryRepositoryBuilder::createDefaultEventSourcedRepository());
         }
 
@@ -258,23 +256,16 @@ final class EcotoneLite
 
     private static function prepareForFlowTesting(
         BootstrapConfiguration $bootstrapConfiguration,
-        bool                   $addInMemoryStateStoredRepository,
         ?TestConfiguration     $testConfiguration,
         ?DateTimeInterface     $initialTime,
     ): BootstrapConfiguration {
         self::refuseTestConfigurationPassedAsExtensionObject($bootstrapConfiguration);
         $testConfiguration = self::withInitialTime($testConfiguration ?? TestConfiguration::createWithDefaults(), $initialTime);
 
-        $bootstrapConfiguration = $bootstrapConfiguration
+        return $bootstrapConfiguration
             ->addExtensionObject($testConfiguration)
-            ->addExtensionObject(new FlowTestingBootstrap());
-
-        if ($addInMemoryStateStoredRepository) {
-            $bootstrapConfiguration = $bootstrapConfiguration
-                ->addExtensionObject(InMemoryRepositoryBuilder::createDefaultStateStoredRepository());
-        }
-
-        return $bootstrapConfiguration;
+            ->addExtensionObject(new FlowTestingBootstrap())
+            ->addExtensionObject(InMemoryRepositoryBuilder::createDefaultStateStoredRepository());
     }
 
     /**

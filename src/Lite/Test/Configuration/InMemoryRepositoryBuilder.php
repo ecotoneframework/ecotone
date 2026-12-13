@@ -10,14 +10,14 @@ use Ecotone\Messaging\Config\Container\MessagingContainerBuilder;
 use Ecotone\Messaging\Config\Container\Reference;
 use Ecotone\Modelling\EventStoreEventSourcedRepository;
 use Ecotone\Modelling\InMemoryStateStoredRepository;
-use Ecotone\Modelling\RepositoryBuilder;
+use Ecotone\Modelling\RepositoryUsedWhenNoneIsConfigured;
 
 /**
  * licence Apache-2.0
  */
-final class InMemoryRepositoryBuilder implements RepositoryBuilder
+final class InMemoryRepositoryBuilder implements RepositoryUsedWhenNoneIsConfigured
 {
-    public function __construct(private ?array $aggregateClassNames, private bool $isEventSourced)
+    public function __construct(private ?array $aggregateClassNames, private bool $isEventSourced, private bool $usedOnlyWhenNoRepositoryIsConfigured = false)
     {
     }
 
@@ -28,7 +28,7 @@ final class InMemoryRepositoryBuilder implements RepositoryBuilder
 
     public static function createDefaultStateStoredRepository(): self
     {
-        return new self([], false);
+        return new self(aggregateClassNames: [], isEventSourced: false, usedOnlyWhenNoRepositoryIsConfigured: true);
     }
 
     public static function createForSetOfStateStoredAggregates(array $aggregateClassNames)
@@ -41,9 +41,14 @@ final class InMemoryRepositoryBuilder implements RepositoryBuilder
         return new self([], true);
     }
 
-    public static function createDefaultEventSourcedRepository()
+    public static function createDefaultEventSourcedRepository(): self
     {
-        return new self([], true);
+        return new self(aggregateClassNames: [], isEventSourced: true, usedOnlyWhenNoRepositoryIsConfigured: true);
+    }
+
+    public function isUsedOnlyWhenNoRepositoryIsConfigured(): bool
+    {
+        return $this->usedOnlyWhenNoRepositoryIsConfigured;
     }
 
     public function canHandle(string $aggregateClassName): bool

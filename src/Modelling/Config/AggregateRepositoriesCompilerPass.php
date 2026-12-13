@@ -26,10 +26,12 @@ class AggregateRepositoriesCompilerPass implements CompilerPass
     /**
      * @param array<class-string, string> $aggregateRepositoryReferenceNames
      * @param array<AggregateRepositoryBuilder> $aggregateRepositoryBuilders
+     * @param string[] $flowTestInMemoryRepositoryReferenceNames
      */
     public function __construct(
         private array $aggregateRepositoryReferenceNames,
         private array $aggregateRepositoryBuilders,
+        private array $flowTestInMemoryRepositoryReferenceNames,
     ) {
     }
 
@@ -54,6 +56,10 @@ class AggregateRepositoriesCompilerPass implements CompilerPass
                     $aggregateRepositoriesForThisBuilder[] = $referenceId;
                     $repositoriesLeftToHandle = array_diff($repositoriesLeftToHandle, [$classNameOrReferenceId]);
                 }
+            }
+            $configuredRepositories = array_diff($aggregateRepositoriesForThisBuilder, $this->flowTestInMemoryRepositoryReferenceNames);
+            if ($configuredRepositories !== []) {
+                $aggregateRepositoriesForThisBuilder = $configuredRepositories;
             }
             foreach ($aggregateRepositoriesForThisBuilder as $referenceId) {
                 $aggregateRepositories[] = $aggregateRepositoryBuilder->compile($referenceId, count($aggregateRepositoriesForThisBuilder) === 1);

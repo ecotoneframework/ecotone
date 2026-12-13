@@ -173,7 +173,6 @@ final class RoutingSlipTest extends TestCase
             [Article::class, ArticleRepository::class, RepositoryBusinessInterface::class, Page::class, Author::class],
             [ArticleRepository::class => $articleRepository, new AuditLog(), new ArticleService()],
             enabledModules: [],
-            addInMemoryStateStoredRepository: false,
         );
 
         // First create an article to retrieve

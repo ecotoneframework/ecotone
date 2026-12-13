@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Test\Ecotone\Messaging\Unit\Channel;
 
+use Ecotone\Api\Attribute\Asynchronous;
+use Ecotone\Api\Attribute\CommandHandler;
 use Ecotone\Api\Attribute\InternalHandler;
 use Ecotone\Api\Attribute\QueryHandler;
 use Ecotone\Api\ExtensionObject\ExecutionPollingMetadata;
 use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\ExtensionObject\SimpleMessageChannelBuilder;
 use Ecotone\Api\Lite\EcotoneLite;
+use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Messaging\Consumer\ConsumerPositionTracker;
 use Ecotone\Messaging\Consumer\InMemory\InMemoryConsumerPositionTracker;
 use PHPUnit\Framework\TestCase;
@@ -137,5 +140,80 @@ final class InMemoryStreamingChannelTest extends TestCase
         $ecotoneLite->run('consumer1', ExecutionPollingMetadata::createWithTestingSetup(handledMessageLimit: 1));
         $this->assertEquals(['message1', 'message2', 'message3'], $ecotoneLite->sendQueryWithRouting('getConsumed1'));
         $this->assertEquals(['message1', 'message2'], $ecotoneLite->sendQueryWithRouting('getConsumed2'));
+    }
+
+    public function test_flow_test_uses_the_position_tracker_the_application_provides(): void
+    {
+        $stream = SimpleMessageChannelBuilder::createStreamingChannel('orders');
+        $services = [ConsumerPositionTracker::class => new class () implements ConsumerPositionTracker {
+            private array $positions = [];
+
+            public function loadPosition(string $consumerId): ?string
+            {
+                return $this->positions[$consumerId] ?? null;
+            }
+
+            public function savePosition(string $consumerId, string $position): void
+            {
+                $this->positions[$consumerId] = $position;
+            }
+
+            public function deletePosition(string $consumerId): void
+            {
+                unset($this->positions[$consumerId]);
+            }
+        }];
+
+        $first = $this->applicationReading($stream, $services);
+        $first->sendCommandWithRouting('order.place', 'milk');
+        $first->sendCommandWithRouting('order.place', 'bread');
+        $first->run('orders');
+
+        $second = $this->applicationReading($stream, $services);
+        $second->run('orders');
+
+        $this->assertSame(['milk', 'bread'], $first->sendQueryWithRouting('order.placed'));
+        $this->assertSame([], $second->sendQueryWithRouting('order.placed'));
+    }
+
+    public function test_flow_test_given_no_position_tracker_reads_a_stream_from_its_beginning(): void
+    {
+        $stream = SimpleMessageChannelBuilder::createStreamingChannel('orders');
+
+        $first = $this->applicationReading($stream, []);
+        $first->sendCommandWithRouting('order.place', 'milk');
+        $first->run('orders');
+
+        $second = $this->applicationReading($stream, []);
+        $second->run('orders');
+
+        $this->assertSame(['milk'], $second->sendQueryWithRouting('order.placed'));
+    }
+
+    private function applicationReading(SimpleMessageChannelBuilder $stream, array $services): FlowTestSupport
+    {
+        $orders = new class () {
+            private array $placed = [];
+
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'placeOrder')]
+            public function place(string $product): void
+            {
+                $this->placed[] = $product;
+            }
+
+            #[QueryHandler('order.placed')]
+            public function placed(): array
+            {
+                return $this->placed;
+            }
+        };
+
+        return EcotoneLite::bootstrapFlowTesting(
+            [$orders::class],
+            [$orders, ...$services],
+            enabledModules: [],
+            extensionObjects: [$stream],
+        );
     }
 }

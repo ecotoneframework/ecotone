@@ -12,7 +12,6 @@ use Ecotone\Api\Attribute\InternalHandler;
 use Ecotone\Api\Attribute\ModuleAnnotation;
 use Ecotone\Api\Console\ConsoleWriter;
 use Ecotone\Api\Console\InMemoryConsoleWriter;
-use Ecotone\Api\EventSourcing\EventSourcingConfiguration;
 use Ecotone\Api\EventSourcing\EventStore;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
@@ -74,7 +73,7 @@ use Psr\Clock\ClockInterface;
 /**
  * licence Apache-2.0
  */
-final class EcotoneTestSupportModule extends NoExternalConfigurationModule implements AnnotationModule
+final class EcotoneTestSupportModule extends NoExternalConfigurationModule implements AnnotationModule, ResolvesExtensionObjectsForFlowTesting
 {
     public const RECORD_COMMAND = 'recordCommand';
     public const RECORD_EVENT = 'recordEvent';
@@ -136,13 +135,11 @@ final class EcotoneTestSupportModule extends NoExternalConfigurationModule imple
         $testConfiguration = ExtensionObjectResolver::resolveUnique(TestConfiguration::class, $extensionObjects, TestConfiguration::createWithDefaults());
         $bootstrapConfiguration = ExtensionObjectResolver::resolveUnique(BootstrapConfiguration::class, $extensionObjects, BootstrapConfiguration::createWithDefaults());
 
-        // In memory consumer position tracker
         $messagingConfiguration->registerServiceDefinition(
             InMemoryConsumerPositionTracker::class,
             new Definition(InMemoryConsumerPositionTracker::class)
         );
-        // Register in-memory consumer position tracker as default one
-        if ($testConfiguration->inMemoryConsumerPositionTracker) {
+        if (! ExtensionObjectResolver::contains(ConsumerPositionTrackerProvidedByApplication::class, $extensionObjects)) {
             $messagingConfiguration->registerServiceDefinition(
                 ConsumerPositionTracker::class,
                 new Reference(InMemoryConsumerPositionTracker::class)
@@ -218,6 +215,13 @@ final class EcotoneTestSupportModule extends NoExternalConfigurationModule imple
                 ->registerChannelInterceptor(new SpiedChannelAdapterBuilder($spiedChannel));
         }
 
+    }
+
+    public function resolveForFlowTesting(array $extensionObjects, ProvidedReferences $providedReferences): array
+    {
+        return $providedReferences->has(ConsumerPositionTracker::class)
+            ? [...$extensionObjects, new ConsumerPositionTrackerProvidedByApplication()]
+            : $extensionObjects;
     }
 
     public function getModuleExtensions(ServiceConfiguration $serviceConfiguration, array $serviceExtensions): array
@@ -465,22 +469,15 @@ final class EcotoneTestSupportModule extends NoExternalConfigurationModule imple
                 new Reference(InMemoryEventStore::class),
             );
             $registerInMemoryEventStoreStreamSource = true;
-        } else {
-            foreach ($extensionObjects as $extensionObject) {
-                if (class_exists(EventSourcingConfiguration::class) && $extensionObject instanceof EventSourcingConfiguration) {
-                    if ($extensionObject->isInMemory()) {
-                        $messagingConfiguration->registerServiceDefinition(
-                            InMemoryEventStore::class,
-                            new Definition(InMemoryEventStore::class, [Reference::to(AppendStrategy::class), Reference::to(InMemoryTagCollaborator::class), Reference::to(RecordedEventFormat::class), Reference::to(EcotoneClockInterface::class)]),
-                        );
-                        $messagingConfiguration->registerServiceDefinition(
-                            GuardedTagBump::class,
-                            new Reference(InMemoryEventStore::class),
-                        );
-                    }
-                    break;
-                }
-            }
+        } elseif (EventStoreKeptInMemory::isDecidedBy($extensionObjects)) {
+            $messagingConfiguration->registerServiceDefinition(
+                InMemoryEventStore::class,
+                new Definition(InMemoryEventStore::class, [Reference::to(AppendStrategy::class), Reference::to(InMemoryTagCollaborator::class), Reference::to(RecordedEventFormat::class), Reference::to(EcotoneClockInterface::class)]),
+            );
+            $messagingConfiguration->registerServiceDefinition(
+                GuardedTagBump::class,
+                new Reference(InMemoryEventStore::class),
+            );
         }
 
         if ($registerInMemoryEventStoreStreamSource) {

@@ -21,6 +21,7 @@ use Ecotone\Api\Tracing\RecordedStep;
 use Ecotone\Api\Tracing\TracingConfiguration;
 use Ecotone\Api\Tracing\TracingLevel;
 use Ecotone\Test\CoroutineTesting;
+use Ecotone\Test\LicenceTesting;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use RuntimeException;
 use Swoole\Coroutine;
@@ -264,6 +265,7 @@ final class CoroutineExecutionRecordingTest extends TracingTestCase
             ],
             enabledModules: [],
             initialTime: new DateTimeImmutable('2026-11-22 10:00:00'),
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
     }
 }

@@ -107,6 +107,10 @@ class PropertyPath
      */
     private function getNextAccessProperty(bool $withSurrounding)
     {
+        if (! str_contains($this->path, '[')) {
+            return $this->path;
+        }
+
         $extractKey = $withSurrounding ? 0 : 1;
         /** [0][data][worker] */
         preg_match("#^\[([a-zA-Z0-9]*)\]#", $this->getPath(), $startingWithPath);

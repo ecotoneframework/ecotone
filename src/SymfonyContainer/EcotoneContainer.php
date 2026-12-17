@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Ecotone\SymfonyContainer;
 
+use const DIRECTORY_SEPARATOR;
+
 use Ecotone\Api\Messaging\ConfiguredMessagingSystem;
+use Ecotone\Messaging\Config\CachedContainerDeletedException;
 use Ecotone\Messaging\Config\ConfigurationException;
 use Ecotone\Messaging\Config\Container\Compiler\ContainerImplementation;
 use Error;
+use ErrorException;
 use Psr\Container\ContainerInterface;
+use ReflectionClass;
 use Symfony\Component\DependencyInjection\ContainerInterface as SymfonyContainerInterface;
 use Throwable;
 
@@ -21,6 +26,7 @@ final class EcotoneContainer implements ContainerInterface
         private SymfonyContainerInterface $container,
         private ContainerInterface $externalContainer,
         private ?string $loadedFromCachePath = null,
+        private bool $isRebuiltOnBoot = false,
     ) {
     }
 
@@ -30,8 +36,14 @@ final class EcotoneContainer implements ContainerInterface
         if ($this->container->has($normalizedId)) {
             try {
                 return $this->container->get($normalizedId);
-            } catch (Error $failure) {
-                throw $this->attributeStaleCacheFailure($failure);
+            } catch (Error|ErrorException $failure) {
+                $deletedContainerFolder = $this->deletedContainerFolder($failure);
+                if ($deletedContainerFolder === null) {
+                    throw $this->attributeStaleCacheFailure($failure);
+                }
+                $this->rebuildOnNextBoot($deletedContainerFolder);
+
+                throw CachedContainerDeletedException::at((string) $this->loadedFromCachePath, $failure);
             }
         }
 
@@ -44,7 +56,7 @@ final class EcotoneContainer implements ContainerInterface
      * The resulting load failure must say so — a bare "Class not found" gives
      * no hint that clearing the Ecotone cache is the fix.
      */
-    private function attributeStaleCacheFailure(Error $failure): Throwable
+    private function attributeStaleCacheFailure(Error|ErrorException $failure): Throwable
     {
         if (
             $this->loadedFromCachePath === null
@@ -62,6 +74,32 @@ final class EcotoneContainer implements ContainerInterface
             ),
             $failure,
         );
+    }
+
+    private function deletedContainerFolder(Throwable $failure): ?string
+    {
+        if (
+            $this->loadedFromCachePath === null
+            || preg_match('/^(?:Failed opening required \'|require\()(?<container>.+[\\\\\/]Container\w+)[\\\\\/](?<file>\w+\.php)/', $failure->getMessage(), $missing) !== 1
+            || $this->cachedContainerFolder() !== $missing['container']
+            || is_file($missing['container'] . DIRECTORY_SEPARATOR . $missing['file'])
+        ) {
+            return null;
+        }
+
+        return basename($missing['container']);
+    }
+
+    private function rebuildOnNextBoot(string $deletedContainerFolder): void
+    {
+        if ($this->isRebuiltOnBoot && $this->loadedFromCachePath !== null) {
+            (new DumpedContainerDirectory($this->loadedFromCachePath))->rebuildContainerOnNextBoot($deletedContainerFolder);
+        }
+    }
+
+    private function cachedContainerFolder(): string
+    {
+        return dirname((string) (new ReflectionClass($this->container))->getFileName());
     }
 
     public function has(string $id): bool

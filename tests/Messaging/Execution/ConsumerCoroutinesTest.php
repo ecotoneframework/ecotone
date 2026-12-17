@@ -16,6 +16,7 @@ use Ecotone\Api\Gateway\CommandBus;
 use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Api\Messaging\MessageHeaders;
+use Ecotone\Test\LicenceTesting;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
@@ -109,6 +110,7 @@ final class ConsumerCoroutinesTest extends TestCase
             containerOrAvailableServices: [$orders],
             extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $correlationIds = ['1' => 'c0ffee00-0000-4000-8000-000000000001', '2' => 'c0ffee00-0000-4000-8000-000000000002', '3' => 'c0ffee00-0000-4000-8000-000000000003', '4' => 'c0ffee00-0000-4000-8000-000000000004'];
         foreach ($correlationIds as $orderId => $correlationId) {
@@ -353,6 +355,7 @@ final class ConsumerCoroutinesTest extends TestCase
             [],
             [$shipments],
             extensionObjects: array_values(array_filter([SimpleMessageChannelBuilder::createQueueChannel('shipments'), $pollingMetadata, $instantRetry])),
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
     }
 }

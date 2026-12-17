@@ -59,7 +59,6 @@ class GatewayPayloadExpressionBuilder implements GatewayParameterConverterBuilde
             GatewayPayloadExpressionConverter::class,
             [
                 new Reference(ExpressionEvaluationService::REFERENCE),
-                $this->parameterName,
                 $this->expression,
                 ExpressionLocation::definitionForParameter(Payload::class, $this->parameterName, $interfaceToCall->getInterfaceName(), $interfaceToCall->getMethodName(), $this->expression),
             ]

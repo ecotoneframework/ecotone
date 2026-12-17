@@ -55,6 +55,10 @@ final class DeliveryConfirmationModule extends NoExternalConfigurationModule imp
 
     public function prepare(Configuration $messagingConfiguration, array $extensionObjects, ModuleReferenceSearchService $moduleReferenceSearchService, InterfaceToCallRegistry $interfaceToCallRegistry): void
     {
+        if (! $messagingConfiguration->isRunningForEnterpriseLicence()) {
+            return;
+        }
+
         $globalPollableChannelConfiguration = ExtensionObjectResolver::resolveUnique(GlobalPollableChannelConfiguration::class, $extensionObjects, GlobalPollableChannelConfiguration::createWithDefaults());
         $errorChannels = [];
         foreach (ExtensionObjectResolver::resolve(PollableChannelConfiguration::class, $extensionObjects) as $pollableChannelConfiguration) {

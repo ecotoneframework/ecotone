@@ -48,7 +48,7 @@ final class FinishWhenNoMessagesTest extends TestCase
         $ecotone->sendCommandWithRouting('register', 'first');
         $ecotone->run('async', ExecutionPollingMetadata::createWithFinishWhenNoMessages());
 
-        $this->assertSame(['first', 'stopped at 00:00:00.001'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_finish_when_no_messages_keeps_the_handled_message_limit(): void
@@ -57,25 +57,25 @@ final class FinishWhenNoMessagesTest extends TestCase
 
         $ecotone->run('async', ExecutionPollingMetadata::createWithDefaults()->withHandledMessageLimit(2)->withFinishWhenNoMessages(true));
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.001'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_finish_when_no_messages_keeps_the_execution_amount_limit(): void
     {
         $ecotone = $this->bootstrapWithThreeMessages();
 
-        $ecotone->run('async', ExecutionPollingMetadata::createWithDefaults()->withExecutionAmountLimit(3)->withFinishWhenNoMessages(true));
+        $ecotone->run('async', ExecutionPollingMetadata::createWithDefaults()->withExecutionAmountLimit(2)->withFinishWhenNoMessages(true));
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.001'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_finish_when_no_messages_keeps_the_execution_time_limit(): void
     {
-        $ecotone = $this->bootstrapWithThreeMessages();
+        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withInitialDelayInMilliseconds(100));
 
-        $ecotone->run('async', ExecutionPollingMetadata::createWithDefaults()->withExecutionTimeLimitInMilliseconds(1)->withFinishWhenNoMessages(true));
+        $ecotone->run('async', ExecutionPollingMetadata::createWithDefaults()->withExecutionTimeLimitInMilliseconds(50)->withFinishWhenNoMessages(true));
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.002'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'stopped at 00:00:00.100'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_finish_when_no_messages_stops_a_run_before_any_limit_is_reached(): void
@@ -84,7 +84,7 @@ final class FinishWhenNoMessagesTest extends TestCase
 
         $ecotone->run('async', ExecutionPollingMetadata::createWithDefaults()->withHandledMessageLimit(10)->withExecutionAmountLimit(10)->withExecutionTimeLimitInMilliseconds(60000)->withFinishWhenNoMessages(true));
 
-        $this->assertSame(['first', 'second', 'third', 'stopped at 00:00:00.003'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'third', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_polling_metadata_of_the_endpoint_keeps_its_limits_with_finish_when_no_messages(): void
@@ -93,25 +93,25 @@ final class FinishWhenNoMessagesTest extends TestCase
 
         $ecotone->run('async');
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.001'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_polling_metadata_of_the_endpoint_keeps_its_execution_amount_limit_with_finish_when_no_messages(): void
     {
-        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withExecutionAmountLimit(3)->withFinishWhenNoMessages(true));
+        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withExecutionAmountLimit(2)->withFinishWhenNoMessages(true));
 
         $ecotone->run('async');
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.001'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_polling_metadata_of_the_endpoint_keeps_its_execution_time_limit_with_finish_when_no_messages(): void
     {
-        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withExecutionTimeLimitInMilliseconds(1)->withFinishWhenNoMessages(true));
+        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withInitialDelayInMilliseconds(100)->withExecutionTimeLimitInMilliseconds(50)->withFinishWhenNoMessages(true));
 
         $ecotone->run('async');
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.002'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'stopped at 00:00:00.100'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_finish_when_no_messages_for_tests_drains_a_channel_whose_endpoint_has_an_execution_amount_limit(): void
@@ -120,7 +120,7 @@ final class FinishWhenNoMessagesTest extends TestCase
 
         $ecotone->run('async', ExecutionPollingMetadata::createWithFinishWhenNoMessages());
 
-        $this->assertSame(['first', 'second', 'third', 'stopped at 00:00:00.003'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'third', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_a_run_with_an_initial_delay_receives_once_before_it_stops(): void
@@ -130,7 +130,16 @@ final class FinishWhenNoMessagesTest extends TestCase
         $ecotone->sendCommandWithRouting('register', 'first');
         $ecotone->run('async', ExecutionPollingMetadata::createWithFinishWhenNoMessages());
 
-        $this->assertSame(['first', 'stopped at 00:00:00.101'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'stopped at 00:00:00.100'], $ecotone->sendQueryWithRouting('consumer.log'));
+    }
+
+    public function test_an_initial_delay_does_not_count_as_an_execution(): void
+    {
+        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withInitialDelayInMilliseconds(100)->withExecutionAmountLimit(2));
+
+        $ecotone->run('async');
+
+        $this->assertSame(['first', 'second', 'stopped at 00:00:00.100'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_console_run_with_finish_when_no_messages_keeps_the_handled_message_limit(): void
@@ -139,16 +148,16 @@ final class FinishWhenNoMessagesTest extends TestCase
 
         $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'async', 'finishWhenNoMessages' => true, 'handledMessageLimit' => 2]);
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.001'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'second', 'stopped at 00:00:00.000'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_console_run_with_finish_when_no_messages_keeps_the_execution_time_limit(): void
     {
-        $ecotone = $this->bootstrapWithThreeMessages();
+        $ecotone = $this->bootstrapWithThreeMessages(PollingMetadata::create('async')->withInitialDelayInMilliseconds(100));
 
-        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'async', 'finishWhenNoMessages' => true, 'executionTimeLimit' => 1]);
+        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'async', 'finishWhenNoMessages' => true, 'executionTimeLimit' => 50]);
 
-        $this->assertSame(['first', 'second', 'stopped at 00:00:00.002'], $ecotone->sendQueryWithRouting('consumer.log'));
+        $this->assertSame(['first', 'stopped at 00:00:00.100'], $ecotone->sendQueryWithRouting('consumer.log'));
     }
 
     public function test_console_run_of_an_idle_channel_with_finish_when_no_messages_stops_on_its_first_empty_receive(): void

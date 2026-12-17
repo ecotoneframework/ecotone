@@ -108,6 +108,28 @@ final class McpServerProcessTest extends TestCase
         $this->stopServerProcess();
     }
 
+    public function test_the_server_process_starts_and_answers_when_a_directory_of_the_application_cannot_be_read(): void
+    {
+        $this->writeApplication(composerName: 'ecotone/mcp-process-test');
+        mkdir($this->applicationDirectory . '/orders');
+        file_put_contents($this->applicationDirectory . '/orders/OrderStore.php', "<?php return ['CREATE TABLE orders (id INT NOT NULL)', 'INSERT INTO orders VALUES (1)'];");
+        file_put_contents($this->applicationDirectory . '/orders/OrderCheckout.php', '<?php return OrderStore::class;');
+        mkdir($this->applicationDirectory . '/database-volume', 0000);
+
+        try {
+            $this->startServerProcess();
+            $this->send(self::call(tool: 'ecotone_api', arguments: ['name' => 'EventHandler']));
+            self::assertStringContainsString('src/OrderConfirmation.php', self::textOf($this->receive()));
+            $this->send(self::call(tool: 'ecotone_catalogue', arguments: []));
+            $catalogue = self::textOf($this->receive());
+            self::assertStringContainsString('confirmOrder', $catalogue);
+            self::assertStringContainsString('OrderStore is used in orders/OrderCheckout.php', $catalogue);
+            $this->stopServerProcess();
+        } finally {
+            rmdir($this->applicationDirectory . '/database-volume');
+        }
+    }
+
     private function writeApplication(string $composerName): void
     {
         file_put_contents($this->applicationDirectory . '/composer.json', json_encode(['name' => $composerName], JSON_THROW_ON_ERROR));
@@ -194,7 +216,12 @@ final class McpServerProcessTest extends TestCase
 
     private static function flowOf(string $of): array
     {
-        return ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'ecotone_flow', 'arguments' => ['of' => $of, 'code' => false]]];
+        return self::call(tool: 'ecotone_flow', arguments: ['of' => $of, 'code' => false]);
+    }
+
+    private static function call(string $tool, array $arguments): array
+    {
+        return ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => (object) $arguments]];
     }
 
     private static function textOf(array $answer): string

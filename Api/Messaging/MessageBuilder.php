@@ -7,7 +7,6 @@ use Ecotone\Api\Gateway\EcotoneClockInterface;
 use Ecotone\Messaging\MessageHeaderDoesNotExistsException;
 use Ecotone\Messaging\Support\Assert;
 use Ecotone\Messaging\Support\GenericMessage;
-use Ecotone\Messaging\Support\HeaderAccessor;
 use Ecotone\Messaging\Support\InvalidArgumentException;
 use Symfony\Component\Uid\Uuid;
 
@@ -17,21 +16,21 @@ use Symfony\Component\Uid\Uuid;
 final class MessageBuilder
 {
     private mixed $payload = null;
-    private HeaderAccessor $headerAccessor;
+    /** @var array<string, mixed> */
+    private array $headers = [];
 
     public function __construct(private EcotoneClockInterface $clock)
     {
-        $this->headerAccessor = HeaderAccessor::create();
     }
 
     public function withPayload(mixed $payload): self
     {
-        return $this->draft($payload, HeaderAccessor::create());
+        return $this->draft($payload, []);
     }
 
     public function fromMessage(Message $message): self
     {
-        return $this->draft($message->getPayload(), HeaderAccessor::createFrom($message->getHeaders()));
+        return $this->draft($message->getPayload(), $message->getHeaders()->headers());
     }
 
     public function fromParentMessage(Message $message): self
@@ -41,16 +40,19 @@ final class MessageBuilder
             ->removeHeader(MessageHeaders::TIMESTAMP);
     }
 
-    private function draft(mixed $payload, HeaderAccessor $headerAccessor): self
+    /**
+     * @param array<string, mixed> $headers
+     */
+    private function draft(mixed $payload, array $headers): self
     {
         Assert::notNull($payload, 'Trying to configure message with null payload');
         if ($payload instanceof Message) {
             throw InvalidArgumentException::create("Payload for building message can not be another message for {$payload}");
         }
 
-        $draft = new self($this->clock);
+        $draft = clone $this;
         $draft->payload = $payload;
-        $draft->headerAccessor = $headerAccessor;
+        $draft->headers = $headers;
 
         return $draft;
     }
@@ -81,7 +83,11 @@ final class MessageBuilder
 
     public function setHeader(string $headerName, $headerValue): self
     {
-        $this->headerAccessor->setHeader($headerName, $headerValue);
+        if ($headerValue === null) {
+            return $this->removeHeader($headerName);
+        }
+
+        $this->headers[$headerName] = $headerValue;
 
         return $this;
     }
@@ -116,11 +122,11 @@ final class MessageBuilder
      */
     public function getRoutingSlip(): array
     {
-        if (! $this->headerAccessor->hasHeader(MessageHeaders::ROUTING_SLIP)) {
+        if (! array_key_exists(MessageHeaders::ROUTING_SLIP, $this->headers)) {
             return [];
         }
 
-        return explode(',', $this->headerAccessor->getHeader(MessageHeaders::ROUTING_SLIP));
+        return explode(',', $this->headers[MessageHeaders::ROUTING_SLIP]);
     }
 
     public function setContentTypeIfAbsent(MediaType $mediaType): self
@@ -132,7 +138,9 @@ final class MessageBuilder
 
     public function setHeaderIfAbsent(string $headerName, $headerValue): self
     {
-        $this->headerAccessor->setHeaderIfAbsent($headerName, $headerValue);
+        if (! array_key_exists($headerName, $this->headers)) {
+            $this->headers[$headerName] = $headerValue;
+        }
 
         return $this;
     }
@@ -143,7 +151,7 @@ final class MessageBuilder
     public function setMultipleHeaders(array $headers): self
     {
         foreach ($headers as $headerName => $header) {
-            $this->headerAccessor->setHeader($headerName, $header);
+            $this->setHeader($headerName, $header);
         }
 
         return $this;
@@ -152,7 +160,7 @@ final class MessageBuilder
     public function removeHeaders(array $headerNames): self
     {
         foreach ($headerNames as $headerName) {
-            $this->headerAccessor->removeHeader($headerName);
+            unset($this->headers[$headerName]);
         }
 
         return $this;
@@ -160,7 +168,7 @@ final class MessageBuilder
 
     public function removeHeader(string $headerName): self
     {
-        $this->headerAccessor->removeHeader($headerName);
+        unset($this->headers[$headerName]);
 
         return $this;
     }
@@ -181,33 +189,33 @@ final class MessageBuilder
 
     public function containsKey(string $headerName): bool
     {
-        return array_key_exists($headerName, $this->getCurrentHeaders());
+        return array_key_exists($headerName, $this->headers);
     }
 
     public function getCurrentHeaders(): array
     {
-        return $this->headerAccessor->headers();
+        return $this->headers;
     }
 
     public function getHeaderWithName(string $name)
     {
-        if (! array_key_exists($name, $this->getCurrentHeaders())) {
+        if (! array_key_exists($name, $this->headers)) {
             throw MessageHeaderDoesNotExistsException::create("Tries to retrieve not existing header with name {$name}");
         }
 
-        return $this->getCurrentHeaders()[$name];
+        return $this->headers[$name];
     }
 
     public function build(): Message
     {
         Assert::notNull($this->payload, 'MessageBuilder is the container service; call withPayload(), fromMessage() or fromParentMessage() on it before build().');
-        $this->headerAccessor->setHeaderIfAbsent(MessageHeaders::TIMESTAMP, $this->clock->now()->unixTime()->inSeconds());
+        if (! array_key_exists(MessageHeaders::TIMESTAMP, $this->headers)) {
+            $this->headers[MessageHeaders::TIMESTAMP] = $this->clock->now()->unixTime()->inSeconds();
+        }
 
         return GenericMessage::create(
             $this->payload,
-            MessageHeaders::create(
-                $this->headerAccessor->headers()
-            )
+            MessageHeaders::create($this->headers)
         );
     }
 }

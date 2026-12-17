@@ -57,6 +57,13 @@ final class RecordedAcknowledgementCallback implements AcknowledgementCallback
         $this->tracer->recordStep('acknowledge', hints: [ExecutionHint::shownInLines(ExecutionHint::OUTCOME, $strategy === FinalFailureStrategy::RELEASE ? 'released back to the channel' : 'released back to the channel, the consumer stops'), $this->decidedBy()]);
     }
 
+    public function releaseAfterContainerWasDeleted(): void
+    {
+        $this->acknowledgementCallback->release();
+        $this->acknowledged = true;
+        $this->tracer->recordStep('acknowledge', hints: [ExecutionHint::shownInLines(ExecutionHint::OUTCOME, 'released back to the channel, the consumer stops'), ExecutionHint::shownInLines(ExecutionHint::CHOSEN_BY, 'deleted cached container')]);
+    }
+
     private function decidedBy(): ExecutionHint
     {
         return ExecutionHint::shownInLines(ExecutionHint::CHOSEN_BY, 'final failure strategy ' . $this->acknowledgementCallback->getFailureStrategy()->value);

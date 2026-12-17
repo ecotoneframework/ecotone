@@ -86,7 +86,7 @@ final class McpServer
         $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
             new RecursiveDirectoryIterator((string) getcwd(), FilesystemIterator::SKIP_DOTS),
             fn (SplFileInfo $file): bool => ! ($file->isDir() && in_array($file->getFilename(), self::DIRECTORIES_WITHOUT_APPLICATION_CODE, true)),
-        ));
+        ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD);
         foreach ($files as $file) {
             if ($file->getExtension() === 'php') {
                 $fingerprint .= $file->getPathname() . ':' . $file->getMTime() . ':' . $file->getSize() . "\n";

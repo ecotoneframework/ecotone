@@ -36,7 +36,8 @@ final class AggregateSnapshotFoldShapeTest extends TestCase
         $ecotone->sendCommand(new AssignWorkerCommand('1', 'johny'));
 
         $this->assertSame('johny', $ecotone->getAggregate(Ticket::class, ['ticketId' => '1'])->getWorkerId());
-        $this->assertCount(1, $logger->getError());
+        $this->assertCount(1, $logger->getWarning());
+        $this->assertSame([], $logger->getError());
     }
 
     public function test_a_snapshot_without_a_fold_shape_is_replaced_by_the_next_write(): void
@@ -50,7 +51,7 @@ final class AggregateSnapshotFoldShapeTest extends TestCase
         $logger->clear();
 
         $this->assertSame('johny', $ecotone->getAggregate(Ticket::class, ['ticketId' => '1'])->getWorkerId());
-        $this->assertCount(0, $logger->getError());
+        $this->assertSame([], [...$logger->getWarning(), ...$logger->getError()]);
     }
 
     private function ticketAssignedTo(FlowTestSupport $ecotone, string $workerId): Ticket

@@ -9,8 +9,6 @@ use Ecotone\Messaging\Handler\ExpressionEvaluationException;
 use Ecotone\Messaging\Handler\ExpressionEvaluationService;
 use Ecotone\Messaging\Handler\ExpressionLocation;
 use Ecotone\Messaging\Handler\Gateway\GatewayParameterConverter;
-use Ecotone\Messaging\Handler\MethodArgument;
-use Ecotone\Messaging\Support\Assert;
 use Throwable;
 
 /**
@@ -23,40 +21,20 @@ use Throwable;
  */
 class GatewayPayloadExpressionConverter implements GatewayParameterConverter
 {
-    private ExpressionEvaluationService $expressionEvaluationService;
-    /**s
-     * @var string
-     */
-    private string $parameterName;
-    private string $expression;
-
-    /**
-     * MessageToExpressionEvaluationParameterConverter constructor.
-     *
-     * @param ExpressionEvaluationService $expressionEvaluationService
-     * @param string $parameterName
-     * @param string $expression
-     */
-    public function __construct(ExpressionEvaluationService $expressionEvaluationService, string $parameterName, string $expression, private ExpressionLocation $location)
+    public function __construct(private ExpressionEvaluationService $expressionEvaluationService, private string $expression, private ExpressionLocation $location)
     {
-        $this->expressionEvaluationService = $expressionEvaluationService;
-        $this->parameterName = $parameterName;
-        $this->expression = $expression;
     }
-
 
     /**
      * @inheritDoc
      */
-    public function convertToMessage(?MethodArgument $methodArgument, MessageBuilder $messageBuilder): MessageBuilder
+    public function convertToMessage(mixed $argument, MessageBuilder $messageBuilder): MessageBuilder
     {
-        Assert::notNull($methodArgument, 'Gateway header converter can only be called with method argument');
-
         try {
             $evaluatedPayload = $this->expressionEvaluationService->evaluate(
                 $this->expression,
                 [
-                    'value' => $methodArgument->value(),
+                    'value' => $argument,
                 ],
             );
         } catch (Throwable $exception) {
@@ -64,13 +42,5 @@ class GatewayPayloadExpressionConverter implements GatewayParameterConverter
         }
 
         return $messageBuilder->setPayload($evaluatedPayload);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function isSupporting(?MethodArgument $methodArgument): bool
-    {
-        return $methodArgument && ($methodArgument->getParameterName() === $this->parameterName);
     }
 }

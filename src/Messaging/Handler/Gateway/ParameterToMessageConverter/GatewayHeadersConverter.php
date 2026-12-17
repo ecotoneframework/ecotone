@@ -6,9 +6,7 @@ use Ecotone\Api\ExtensionObject\MediaType;
 use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Handler\Gateway\GatewayParameterConverter;
-use Ecotone\Messaging\Handler\MethodArgument;
 use Ecotone\Messaging\Handler\Type;
-use Ecotone\Messaging\Support\Assert;
 use Ecotone\Messaging\Support\InvalidArgumentException;
 
 use function is_iterable;
@@ -30,11 +28,9 @@ class GatewayHeadersConverter implements GatewayParameterConverter
     /**
      * @inheritDoc
      */
-    public function convertToMessage(?MethodArgument $methodArgument, MessageBuilder $messageBuilder): MessageBuilder
+    public function convertToMessage(mixed $argument, MessageBuilder $messageBuilder): MessageBuilder
     {
-        Assert::notNull($methodArgument, 'Gateway header converter can only be called with method argument');
-
-        $headers = $methodArgument->value();
+        $headers = $argument;
 
         if (! is_iterable($headers)) {
             throw InvalidArgumentException::create("Gateway @Headers expect parameter to be iterable. Given non iterable value for parameter with name {$this->parameterName}");
@@ -65,13 +61,5 @@ class GatewayHeadersConverter implements GatewayParameterConverter
         }
 
         return $messageBuilder;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function isSupporting(?MethodArgument $methodArgument): bool
-    {
-        return $methodArgument && ($this->parameterName === $methodArgument->getParameterName());
     }
 }

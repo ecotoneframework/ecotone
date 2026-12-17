@@ -14,6 +14,7 @@ use Ecotone\Api\Messaging\ErrorContext;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Messaging\Channel\MessageChannelInterceptorAdapter;
 use Ecotone\Test\ChannelTestSupport;
+use Ecotone\Test\LicenceTesting;
 use PHPUnit\Framework\TestCase;
 use Test\Ecotone\Messaging\Fixture\HighThroughputPublishing\AsyncOrderForwarder;
 use Test\Ecotone\Messaging\Fixture\HighThroughputPublishing\AsyncOrderSubscriber;
@@ -109,6 +110,7 @@ final class HighThroughputPublishingScenariosTest extends TestCase
                 SimpleMessageChannelBuilder::createQueueChannel('failure_channel'),
             ],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $channel = ChannelTestSupport::of($ecotoneLite)->getMessageChannel('async_orders');
         assert($channel instanceof MessageChannelInterceptorAdapter);
@@ -140,6 +142,7 @@ final class HighThroughputPublishingScenariosTest extends TestCase
                 SimpleMessageChannelBuilder::createQueueChannel('failure_channel'),
             ],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $channel = ChannelTestSupport::of($ecotoneLite)->getMessageChannel('async_orders');
         assert($channel instanceof MessageChannelInterceptorAdapter);
@@ -170,6 +173,7 @@ final class HighThroughputPublishingScenariosTest extends TestCase
                 SimpleMessageChannelBuilder::createQueueChannel('incoming_orders'),
             ],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
     }
 }

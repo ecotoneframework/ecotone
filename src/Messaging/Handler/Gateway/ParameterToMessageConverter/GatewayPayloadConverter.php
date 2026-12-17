@@ -9,9 +9,7 @@ use Ecotone\Api\Messaging\Message;
 use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Handler\Gateway\GatewayParameterConverter;
 use Ecotone\Messaging\Handler\InterfaceParameter;
-use Ecotone\Messaging\Handler\MethodArgument;
 use Ecotone\Messaging\Handler\Type;
-use Ecotone\Messaging\Support\Assert;
 
 /**
  * Class PayloadMessageParameter
@@ -23,7 +21,7 @@ use Ecotone\Messaging\Support\Assert;
  */
 class GatewayPayloadConverter implements GatewayParameterConverter
 {
-    public function __construct(private string $parameterName, private ?Type $parameterType, private MessageBuilder $messageBuilder)
+    public function __construct(private ?Type $parameterType, private MessageBuilder $messageBuilder)
     {
     }
 
@@ -41,24 +39,14 @@ class GatewayPayloadConverter implements GatewayParameterConverter
     /**
      * @inheritDoc
      */
-    public function isSupporting(?MethodArgument $methodArgument): bool
+    public function convertToMessage(mixed $argument, MessageBuilder $messageBuilder): MessageBuilder
     {
-        return $methodArgument && ($this->parameterName === $methodArgument->getParameterName());
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function convertToMessage(?MethodArgument $methodArgument, MessageBuilder $messageBuilder): MessageBuilder
-    {
-        Assert::notNull($methodArgument, 'Gateway header converter can only be called with method argument');
-
         $type = $this->parameterType
             ? $this->parameterType->getTypeHint()
-            : Type::createFromVariable($methodArgument->value())->getTypeHint();
+            : Type::createFromVariable($argument)->getTypeHint();
 
         $messageBuilder->setContentTypeIfAbsent(MediaType::createApplicationXPHPWithTypeParameter($type));
 
-        return $methodArgument->value() instanceof Message ? $this->messageBuilder->fromMessage($methodArgument->value()) : $messageBuilder->setPayload($methodArgument->value());
+        return $argument instanceof Message ? $this->messageBuilder->fromMessage($argument) : $messageBuilder->setPayload($argument);
     }
 }

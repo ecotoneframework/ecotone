@@ -33,6 +33,9 @@ use Ecotone\Messaging\Endpoint\ChannelAdapterConsumerBuilder;
 use Ecotone\Messaging\Endpoint\EventDriven\EventDrivenConsumerBuilder;
 use Ecotone\Messaging\Endpoint\Interceptor\PcntlTerminationListener;
 use Ecotone\Messaging\Endpoint\Interceptor\TerminationListener;
+use Ecotone\Messaging\Endpoint\PollingConsumer\ConsumerCoroutines;
+use Ecotone\Messaging\Endpoint\PollingConsumer\EnterpriseConsumerCoroutines;
+use Ecotone\Messaging\Endpoint\PollingConsumer\OpenCoreConsumerCoroutines;
 use Ecotone\Messaging\Endpoint\PollingConsumer\PollingConsumerBuilder;
 use Ecotone\Messaging\Gateway\ConsoleCommandRunner;
 use Ecotone\Messaging\Gateway\MessagingEntrypointService;
@@ -150,6 +153,9 @@ final class BasicMessagingModule extends NoExternalConfigurationModule implement
         $messagingConfiguration->registerServiceDefinition(TerminationListener::class, new Reference(PcntlTerminationListener::class));
 
         $messagingConfiguration->registerServiceDefinition(LicenceDecider::class, new Definition(LicenceDecider::class, [$messagingConfiguration->isRunningForEnterpriseLicence()]));
+        $messagingConfiguration->registerServiceDefinition(OpenCoreConsumerCoroutines::class, new Definition(OpenCoreConsumerCoroutines::class));
+        $messagingConfiguration->registerServiceDefinition(EnterpriseConsumerCoroutines::class, new Definition(EnterpriseConsumerCoroutines::class));
+        $messagingConfiguration->registerServiceDefinition(ConsumerCoroutines::class, LicenceDecider::prepareDefinition(className: ConsumerCoroutines::class, openCoreServiceReference: OpenCoreConsumerCoroutines::class, enterpriseServiceReference: EnterpriseConsumerCoroutines::class));
 
         $messagingConfiguration->registerServiceDefinition(ReplayChannels::class, new Definition(ReplayChannels::class, [ReplayChannels::declaredBy($extensionObjects)]));
         $messagingConfiguration->registerServiceDefinition(

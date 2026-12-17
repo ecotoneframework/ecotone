@@ -15,6 +15,7 @@ use Ecotone\Messaging\Channel\DeliveryConfirmation\PublishingFailedException;
 use Ecotone\Messaging\Channel\MessageChannelInterceptorAdapter;
 use Ecotone\Messaging\Handler\Logger\LoggingService;
 use Ecotone\Test\ChannelTestSupport;
+use Ecotone\Test\LicenceTesting;
 use Ecotone\Test\StaticMessageBuilder;
 use PHPUnit\Framework\TestCase;
 use Test\Ecotone\Messaging\Fixture\HighThroughputPublishing\AsyncOrderSubscriber;
@@ -75,6 +76,7 @@ final class HighThroughputPublishingReliabilityTest extends TestCase
                 InMemoryHighThroughputPublishingChannelBuilder::create('failure_channel'),
             ],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $ordersChannel = ChannelTestSupport::of($ecotoneLite)->getMessageChannel('async_orders');
         assert($ordersChannel instanceof MessageChannelInterceptorAdapter);
@@ -95,6 +97,7 @@ final class HighThroughputPublishingReliabilityTest extends TestCase
             [InMemoryHighThroughputPublisherModule::class],
             [$outboundAdapter],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $publisher = $ecotoneLite->getGateway(InMemoryHighThroughputPublisherModule::PUBLISHER_REFERENCE);
         $outboundAdapter->failDeliveriesWith('broker down');
@@ -220,6 +223,7 @@ final class HighThroughputPublishingReliabilityTest extends TestCase
             [InMemoryHighThroughputPublisherModule::class, InMemoryHighThroughputOutboundAdapter::class, FakeTransactionModule::class],
             [$commandHandler, $outboundAdapter, OperationsLog::class => $operationsLog],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $outboundAdapter->failDeliveriesContaining('poisoned', 'broker rejected the batch');
 
@@ -243,6 +247,7 @@ final class HighThroughputPublishingReliabilityTest extends TestCase
             [InMemoryHighThroughputPublisherModule::class],
             [$outboundAdapter],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
         $publisher = $ecotoneLite->getGateway(InMemoryHighThroughputPublisherModule::PUBLISHER_REFERENCE);
 

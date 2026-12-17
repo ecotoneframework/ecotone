@@ -22,6 +22,7 @@ use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Api\Messaging\CollectedMessages;
 use Ecotone\Api\Messaging\GatheredParts;
 use Ecotone\Messaging\Config\ConfigurationException;
+use Ecotone\Messaging\Support\LicensingException;
 use Ecotone\Test\LicenceTesting;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,6 +47,49 @@ final class ConsumerCoroutinesRefusedTest extends TestCase
     private const COLLECTED_HANDLER_REFUSAL = 'Consumer `search` is set to consume on 3 coroutines, but it handles the messages of #[Collected] handler `%s::index` (endpoint `product.index.handler`): messages arriving together would be recorded in their batch at the same time, all but one would lose the batch\'s optimistic write on every attempt until the instant retries run out, and those messages are missing from the batch. '
         . 'Leave out the `coroutines` option of ecotone:run, ExecutionPollingMetadata::withCoroutines() and PollingMetadata::withCoroutines() for this consumer. '
         . 'To handle more messages at once, keep handlers that should run at once on another channel and consume that channel on coroutines.';
+
+    private const WITHOUT_LICENCE_REFUSAL = 'Consumer `shipments` is set to consume on 3 coroutines, which is available only with an Ecotone Enterprise licence, and this application runs without one. '
+        . 'Either provide a licence key (see https://docs.ecotone.tech/enterprise), '
+        . 'or consume one message at a time: leave out the `coroutines` option of ecotone:run, ExecutionPollingMetadata::withCoroutines() and PollingMetadata::withCoroutines(). '
+        . 'To handle more messages at once without a licence, start more processes of this consumer.';
+
+    public function test_consuming_on_coroutines_passed_when_running_the_consumer_is_refused_without_an_enterprise_licence(): void
+    {
+        $ecotone = $this->bootstrapShipments(licenceKey: null);
+
+        $this->expectException(LicensingException::class);
+        $this->expectExceptionMessage(self::WITHOUT_LICENCE_REFUSAL);
+
+        $ecotone->run('shipments', ExecutionPollingMetadata::createWithFinishWhenNoMessages()->withCoroutines(3));
+    }
+
+    public function test_consuming_on_the_coroutines_option_of_the_console_command_is_refused_without_an_enterprise_licence(): void
+    {
+        $ecotone = $this->bootstrapShipments(licenceKey: null);
+
+        $this->expectException(LicensingException::class);
+        $this->expectExceptionMessage(self::WITHOUT_LICENCE_REFUSAL);
+
+        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'shipments', 'coroutines' => 3, 'finishWhenNoMessages' => true]);
+    }
+
+    public function test_coroutines_in_the_polling_metadata_are_refused_without_an_enterprise_licence_when_the_application_boots(): void
+    {
+        $this->expectException(LicensingException::class);
+        $this->expectExceptionMessage(self::WITHOUT_LICENCE_REFUSAL);
+
+        $this->bootstrapShipments(PollingMetadata::create('shipments')->withCoroutines(3), licenceKey: null);
+    }
+
+    public function test_one_coroutine_consumes_without_an_enterprise_licence(): void
+    {
+        $ecotone = $this->bootstrapShipments(PollingMetadata::create('shipments')->withCoroutines(1), licenceKey: null);
+        $ecotone->sendCommandWithRouting('shipment.ship');
+
+        $ecotone->runConsoleCommand('ecotone:run', ['consumerName' => 'shipments', 'coroutines' => 1, 'finishWhenNoMessages' => true]);
+
+        $this->assertSame(1, $ecotone->sendQueryWithRouting('shipment.shipped'));
+    }
 
     public function test_consuming_on_coroutines_passed_when_running_the_consumer_is_refused_without_a_coroutine_runtime(): void
     {
@@ -450,7 +494,7 @@ final class ConsumerCoroutinesRefusedTest extends TestCase
         );
     }
 
-    private function bootstrapShipments(?PollingMetadata $pollingMetadata = null, ?SimpleMessageChannelBuilder $channel = null): FlowTestSupport
+    private function bootstrapShipments(?PollingMetadata $pollingMetadata = null, ?SimpleMessageChannelBuilder $channel = null, ?string $licenceKey = LicenceTesting::VALID_LICENCE): FlowTestSupport
     {
         $shipments = new class () {
             private int $shipped = 0;
@@ -473,6 +517,7 @@ final class ConsumerCoroutinesRefusedTest extends TestCase
             [],
             [$shipments],
             extensionObjects: array_values(array_filter([$channel ?? SimpleMessageChannelBuilder::createQueueChannel('shipments'), $pollingMetadata])),
+            licenceKey: $licenceKey,
         );
     }
 }

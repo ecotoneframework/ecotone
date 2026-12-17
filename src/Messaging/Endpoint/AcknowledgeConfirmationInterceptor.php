@@ -11,6 +11,7 @@ use Ecotone\Api\Interceptor\MethodInvocation;
 use Ecotone\Api\Messaging\Message;
 use Ecotone\Api\Messaging\MessageHeaders;
 use Ecotone\Api\Messaging\RejectMessageException;
+use Ecotone\Messaging\Config\CachedContainerDeletedException;
 use Ecotone\Messaging\Handler\Logger\LoggingGateway;
 use Ecotone\Messaging\Handler\Recoverability\RetryRunner;
 use Ecotone\Messaging\MessagingException;
@@ -82,6 +83,23 @@ class AcknowledgeConfirmationInterceptor
 
             return;
         } catch (Throwable $exception) {
+            if (CachedContainerDeletedException::isReasonOf($exception)) {
+                $this->putBackAfterContainerWasDeleted($acknowledgementCallback);
+
+                $logger->critical(
+                    sprintf(
+                        'Message Consumer stops, because the cached container it runs on was deleted. Message with id `%s` was put back to Message Channel `%s`, and is handled once the consumer is started again. Error: %s',
+                        $message->getHeaders()->getMessageId(),
+                        $messageChannelName,
+                        $exception->getMessage()
+                    ),
+                    $message,
+                    ['exception' => $exception, 'channel' => $messageChannelName],
+                );
+
+                throw $exception;
+            }
+
             if ($acknowledgementCallback->getFailureStrategy() === FinalFailureStrategy::STOP || $pollingMetadata->stopOnError) {
                 $acknowledgementCallback->release();
 
@@ -152,5 +170,10 @@ class AcknowledgeConfirmationInterceptor
                 );
             }, $retryStrategy, $message, Exception::class, sprintf('Acknowledging Message in Message Channel `%s` failed. Trying to self-heal and retry.', $messageChannelName));
         }
+    }
+
+    protected function putBackAfterContainerWasDeleted(AcknowledgementCallback $acknowledgementCallback): void
+    {
+        $acknowledgementCallback->release();
     }
 }

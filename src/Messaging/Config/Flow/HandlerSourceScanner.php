@@ -23,12 +23,14 @@ declare(strict_types=1);
 namespace Ecotone\Messaging\Config\Flow;
 
 use BackedEnum;
+use Ecotone\Api\EventSourcing\Event;
 use Error;
 use PhpToken;
 use ReflectionClass;
 use ReflectionClassConstant;
 use ReflectionMethod;
 use ReflectionNamedType;
+use Throwable;
 
 final class HandlerSourceScanner
 {
@@ -43,6 +45,8 @@ final class HandlerSourceScanner
     private const OPENS_METHOD_CALL = 'methodCall';
     private const OPENS_PLAIN_CALL = 'plainCall';
     private const OPENS_VALUE = 'value';
+    private const OPENS_OBJECT = 'object';
+    private const OPENS_EVENT_WRAPPER = 'eventWrapper';
 
     /**
      * @param array<string, array{string, string}> $targets facts key => [class name, method name]
@@ -127,7 +131,7 @@ final class HandlerSourceScanner
                 foreach (($call['insideAnotherArgument'] ?? false) ? [] : $helper->instantiations as $instantiation) {
                     if ($instantiation['enclosingCall'] === null) {
                         $instantiation['enclosingCall'] = $call['enclosingCall'];
-                        $instantiation['receiver'] = $call['receiver'];
+                        $instantiation['receiver'] = $call['enclosingCall'] === null ? $call['receiver'] : $call['enclosingReceiver'];
                     } else {
                         $instantiation['receiver'] = $this->boundReceiver($instantiation['receiver'], $bindings);
                     }
@@ -167,12 +171,12 @@ final class HandlerSourceScanner
     }
 
     /**
-     * @param array{receiver: string|null, method: string, enclosingCall: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null} $call
+     * @param array{receiver: string|null, method: string, enclosingCall: string|null, enclosingReceiver: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null} $call
      * @param array<string, bool> $visited
      * @param array<string, array{list<PhpToken>, array<int, int>, int, array<int, array{string, array<string, string>}>}> $files
      * @param array<string, MethodSourceFacts> $methodFacts
      * @param array<string, ReflectionMethod> $reflections
-     * @return array{receiver: string|null, method: string, enclosingCall: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null}
+     * @return array{receiver: string|null, method: string, enclosingCall: string|null, enclosingReceiver: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null}
      */
     private function withReturnedLiterals(array $call, array $visited, array &$files, array &$methodFacts, array &$reflections): array
     {
@@ -233,9 +237,9 @@ final class HandlerSourceScanner
     }
 
     /**
-     * @param array{receiver: string|null, method: string, enclosingCall: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null} $call
+     * @param array{receiver: string|null, method: string, enclosingCall: string|null, enclosingReceiver: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null} $call
      * @param array<string, array{kind: string, value: string}|null> $bindings
-     * @return array{receiver: string|null, method: string, enclosingCall: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null}
+     * @return array{receiver: string|null, method: string, enclosingCall: string|null, enclosingReceiver: string|null, arguments: array<int|string, array{kind: string, value: string}>, literalArguments: list<string>, firstArgumentClass: string|null, unresolvedFrom: int|null}
      */
     private function boundCall(array $call, array $bindings): array
     {
@@ -384,8 +388,17 @@ final class HandlerSourceScanner
         $variables = [];
         $unresolvable = $this->unresolvableVariablesOf($tokens, $className);
         $returning = false;
+        $bodyStart = $this->bodyStartOf($tokens);
+        $wrapperArgumentsEnd = 0;
+        $wrappedEvent = [0, 0];
         foreach ($tokens as $index => $token) {
             $id = $token->id;
+            if ($index < $bodyStart) {
+                if ($id === T_CONSTANT_ENCAPSED_STRING) {
+                    $literals[] = $this->literal($token);
+                }
+                continue;
+            }
             if ($id === T_RETURN || $id === T_YIELD) {
                 $returning = true;
             } elseif ($id === 59) {
@@ -397,28 +410,33 @@ final class HandlerSourceScanner
                     $variables[$token->text] = $this->resolve($tokens[$index + 3], $className, $namespace, $imports);
                 }
             }
-            $insideAnotherArgument = $this->isInsideAnotherArgument($openings);
+            $insideAnotherArgument = $index < $wrapperArgumentsEnd && ! ($index >= $wrappedEvent[0] && $index < $wrappedEvent[1]) || $this->isInsideAnotherArgument($openings);
             if ($id === T_NEW && isset($tokens[$index + 1]) && $this->isName($tokens[$index + 1])) {
                 $resolved = $this->resolve($tokens[$index + 1], $className, $namespace, $imports);
-                if ($resolved !== null && ! $insideAnotherArgument && ! ($tokens[$index - 1] ?? null)?->is(T_THROW)) {
+                if ($resolved !== null && ! $insideAnotherArgument && ! ($tokens[$index - 1] ?? null)?->is(T_THROW) && ! is_a($resolved, Throwable::class, true)) {
                     $instantiations[] = ['class' => $resolved, 'returned' => $returning, 'enclosingCall' => $this->innermostCall($enclosingCalls)['method'] ?? null, 'receiver' => $this->innermostCall($enclosingCalls)['receiver'] ?? null];
                 }
             } elseif ($id === T_DOUBLE_COLON && isset($tokens[$index - 1], $tokens[$index + 1], $tokens[$index + 2]) && $this->isName($tokens[$index - 1]) && $tokens[$index + 1]->is(T_STRING) && $tokens[$index + 2]->text === '(') {
                 $resolved = $this->resolve($tokens[$index - 1], $className, $namespace, $imports);
-                if ($resolved !== null && $resolved !== $className && ! $insideAnotherArgument) {
+                if ($resolved !== null && $resolved !== $className && $resolved !== Event::class && ! $insideAnotherArgument && ! is_a($resolved, Throwable::class, true)) {
                     $instantiations[] = ['class' => $resolved, 'returned' => $returning, 'enclosingCall' => $this->innermostCall($enclosingCalls)['method'] ?? null, 'receiver' => $this->innermostCall($enclosingCalls)['receiver'] ?? null];
                 }
             } elseif ($id === 40) {
-                $call = $this->callBefore($tokens, $index);
+                $wrapsAnEvent = ($tokens[$index - 2] ?? null)?->is(T_DOUBLE_COLON) && isset($tokens[$index - 3]) && $this->isName($tokens[$index - 3]) && $this->resolve(token: $tokens[$index - 3], className: $className, namespace: $namespace, imports: $imports) === Event::class;
+                $call = $wrapsAnEvent ? null : $this->callBefore($tokens, $index);
                 if ($call !== null) {
                     $argument = $tokens[$index + 1] ?? null;
                     if ($argument?->is(T_VARIABLE) && isset($variables[$argument->text]) && in_array($call['method'], ['publish', 'recordThat', 'send'], true)) {
                         array_unshift($instantiations, ['class' => $variables[$argument->text], 'returned' => false, 'enclosingCall' => $call['method'], 'receiver' => $call['receiver']]);
                     }
-                    $calls[] = $call + ['enclosingCall' => $this->innermostCall($enclosingCalls)['method'] ?? null, 'receiver' => $this->innermostCall($enclosingCalls)['receiver'] ?? null, 'insideAnotherArgument' => $insideAnotherArgument] + $this->argumentsAt($tokens, $index + 1, $unresolvable, $className, $namespace, $imports, $typedReceivers);
+                    $calls[] = $call + ['enclosingCall' => $this->innermostCall($enclosingCalls)['method'] ?? null, 'enclosingReceiver' => $this->innermostCall($enclosingCalls)['receiver'] ?? null, 'insideAnotherArgument' => $insideAnotherArgument] + $this->argumentsAt($tokens, $index + 1, $unresolvable, $className, $namespace, $imports, $typedReceivers);
+                }
+                if ($wrapsAnEvent && $index >= $wrapperArgumentsEnd) {
+                    $wrapperArgumentsEnd = $this->matchingCloseAt($tokens, $index) ?? $index;
+                    $wrappedEvent = $this->wrappedEventAt($tokens, $index);
                 }
                 $enclosingCalls[] = $call;
-                $openings[] = $this->openingKindOf($tokens, $index, $call);
+                $openings[] = $wrapsAnEvent ? self::OPENS_EVENT_WRAPPER : $this->openingKindOf($tokens, $index, $call);
             } elseif ($id === 41) {
                 array_pop($enclosingCalls);
                 array_pop($openings);
@@ -432,6 +450,46 @@ final class HandlerSourceScanner
         }
 
         return new MethodSourceFacts($instantiations, $calls, array_values(array_unique($literals)), $this->returnedLiteralIn($tokens, $className, $namespace, $imports));
+    }
+
+    /**
+     * @param list<PhpToken> $tokens
+     * @return array{int, int}
+     */
+    private function wrappedEventAt(array $tokens, int $parenthesisIndex): array
+    {
+        $eventPosition = strtolower($tokens[$parenthesisIndex - 1]->text) === 'createwithtype' ? 1 : 0;
+        $start = $parenthesisIndex + 1;
+        for ($position = 0; isset($tokens[$start]) && $tokens[$start]->text !== ')'; $position++) {
+            $end = $this->argumentEndAt($tokens, $start);
+            if ($end === null) {
+                break;
+            }
+            $name = ($tokens[$start + 1] ?? null)?->text === ':' ? $tokens[$start]->text : null;
+            if ($name === 'event' || $name === null && $position === $eventPosition) {
+                return [$start, $end];
+            }
+            $start = $tokens[$end]->text === ',' ? $end + 1 : $end;
+        }
+
+        return [$parenthesisIndex, $parenthesisIndex];
+    }
+
+    /**
+     * @param list<PhpToken> $tokens
+     */
+    private function bodyStartOf(array $tokens): int
+    {
+        foreach ($tokens as $index => $token) {
+            if (! $token->is(T_FUNCTION)) {
+                continue;
+            }
+            for ($open = $index + 1; isset($tokens[$open]) && $tokens[$open]->text !== '('; $open++);
+
+            return ($this->matchingCloseAt($tokens, $open) ?? $index) + 1;
+        }
+
+        return 0;
     }
 
     /**
@@ -916,14 +974,19 @@ final class HandlerSourceScanner
     private function isInsideAnotherArgument(array $openings): bool
     {
         $buildsValue = false;
+        $buildsObject = false;
         for ($i = count($openings) - 1; $i >= 0; $i--) {
+            if ($openings[$i] === self::OPENS_EVENT_WRAPPER) {
+                continue;
+            }
             if ($openings[$i] === self::OPENS_METHOD_CALL) {
                 return $buildsValue;
             }
-            $buildsValue = $buildsValue || $openings[$i] === self::OPENS_VALUE;
+            $buildsObject = $buildsObject || $openings[$i] === self::OPENS_OBJECT;
+            $buildsValue = $buildsValue || $buildsObject || $openings[$i] === self::OPENS_VALUE;
         }
 
-        return false;
+        return $buildsObject;
     }
 
     /**
@@ -934,13 +997,13 @@ final class HandlerSourceScanner
     private function openingKindOf(array $tokens, int $parenthesisIndex, ?array $call): string
     {
         if (($tokens[$parenthesisIndex - 2] ?? null)?->is(T_NEW)) {
-            return self::OPENS_VALUE;
+            return self::OPENS_OBJECT;
         }
         if ($call === null) {
             return self::OPENS_PLAIN_CALL;
         }
         if (($tokens[$parenthesisIndex - 2] ?? null)?->is(T_DOUBLE_COLON) && $call['receiver'] === null) {
-            return self::OPENS_VALUE;
+            return self::OPENS_OBJECT;
         }
 
         return self::OPENS_METHOD_CALL;

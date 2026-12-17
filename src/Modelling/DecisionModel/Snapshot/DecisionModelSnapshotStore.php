@@ -204,7 +204,7 @@ final class DecisionModelSnapshotStore
 
     private function ignore(string $modelClass, string $scopeKey, string $reason): null
     {
-        $this->logger->error(sprintf(
+        $this->logger->warning(sprintf(
             'Snapshot of DecisionModel %s for %s ignored to self-heal system, folding the whole history instead. Reason: %s',
             $modelClass,
             $scopeKey,

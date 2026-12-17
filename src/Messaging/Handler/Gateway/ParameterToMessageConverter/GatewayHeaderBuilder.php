@@ -52,7 +52,6 @@ class GatewayHeaderBuilder implements GatewayParameterConverterBuilder
     public function compile(MessagingContainerBuilder $builder, InterfaceToCall $interfaceToCall): Definition
     {
         return new Definition(GatewayHeaderConverter::class, [
-            $this->parameterName,
             $this->headerName,
         ]);
     }

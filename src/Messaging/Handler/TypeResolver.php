@@ -21,9 +21,11 @@ use Error;
 use ReflectionClass;
 use ReflectionException;
 use ReflectionMethod;
+use ReflectionNamedType;
 use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
+use Traversable;
 
 /**
  * Class TypeResolver
@@ -41,7 +43,7 @@ class TypeResolver
 
     private const METHOD_DOC_BLOCK_TYPE_HINT_REGEX = '~@param[\s]*([^\n\$]*?)[\s]*\$([a-zA-Z0-9]*)~';
     private const METHOD_RETURN_TYPE_HINT_REGEX = '~@return[\s]*([^\n]*)~';
-    private const CLASS_PROPERTY_TYPE_HINT_REGEX = "#@var[\s]*([^\n\$\s]*)#";
+    private const CLASS_PROPERTY_TYPE_HINT_REGEX = "#@var[\s]*((?:[^\n\$\s<|&]+|<(?:[^<>\n]|<[^<>\n]*>)*>|[ \t]*[|&][ \t]*)*)#";
 
     private AnnotationResolver $annotationParser;
     /**
@@ -311,7 +313,7 @@ class TypeResolver
         return (bool)$methodReflection->getAttributes(IgnoreDocblockTypeHint::class) || (bool)$analyzedClass->getAttributes(IgnoreDocblockTypeHint::class);
     }
 
-    private function getTypeContext(ReflectionClass $thisClass, ReflectionClass $analyzedClass, ReflectionClass $declaringClass): TypeContext
+    public function getTypeContext(ReflectionClass $thisClass, ReflectionClass $analyzedClass, ReflectionClass $declaringClass): TypeContext
     {
         $statements = $this->getUseStatements($analyzedClass->getFileName());
         $parentClass = $thisClass->getParentClass() ?: null;
@@ -432,10 +434,105 @@ class TypeResolver
 
     private function getPropertyDocblockTypeHint(ReflectionProperty $reflectionProperty): ?string
     {
-        $docComment = $reflectionProperty->getDocComment();
-        preg_match_all(self::CLASS_PROPERTY_TYPE_HINT_REGEX, $docComment, $matchedDocBlockParameterTypes);
+        preg_match_all(self::CLASS_PROPERTY_TYPE_HINT_REGEX, (string) $reflectionProperty->getDocComment(), $matchedDocBlockParameterTypes);
+        $typeHint = $matchedDocBlockParameterTypes[1][0] ?? $this->getPromotedPropertyDocblockTypeHint($reflectionProperty);
 
-        return $matchedDocBlockParameterTypes[1][0] ?? null;
+        if ($typeHint === null) {
+            return null;
+        }
+        $typeHint = preg_replace(['/\\b(?:non-empty-)?(?:list|array)</', '/[ \\t]*([|&])[ \\t]*/'], ['array<', '$1'], trim($typeHint));
+
+        $members = array_map($this->withBracketsOfACollectionOfCollectionsRead(...), $this->membersOfUnion($typeHint));
+
+        return $this->collectionClassHoldingItsElements($reflectionProperty, $members) ?? implode('|', $members);
+    }
+
+    /**
+     * @param string[] $members
+     */
+    private function collectionClassHoldingItsElements(ReflectionProperty $reflectionProperty, array $members): ?string
+    {
+        $nativeType = $reflectionProperty->getType();
+        if (! $nativeType instanceof ReflectionNamedType || $nativeType->isBuiltin() || ! is_a($nativeType->getName(), Traversable::class, true)) {
+            return null;
+        }
+        $members = array_merge([], ...array_map(static fn (string $member): array => explode('&', $member), $members));
+        $withoutNull = array_values(array_filter($members, static fn (string $member): bool => strtolower($member) !== 'null'));
+        $elements = [];
+        $others = 0;
+        foreach ($withoutNull as $member) {
+            if (str_ends_with($member, '[]')) {
+                $elements[] = substr($member, 0, -2);
+            } elseif (str_starts_with($member, 'array<') || str_starts_with($member, 'iterable<')) {
+                $typeArguments = $this->membersOf(substr($member, strpos($member, '<') + 1, -1), ',');
+                $elements[] = trim($typeArguments[array_key_last($typeArguments)]);
+            } else {
+                $others++;
+            }
+        }
+        if ($elements === [] || $others > 1) {
+            return null;
+        }
+
+        return '\\' . $nativeType->getName() . '<' . implode('|', $elements) . '>' . (count($withoutNull) === count($members) ? '' : '|null');
+    }
+
+    /**
+     * @return string[]
+     */
+    private function membersOfUnion(string $typeHint): array
+    {
+        return $this->membersOf($typeHint, '|');
+    }
+
+    /**
+     * @return string[]
+     */
+    private function membersOf(string $typeHint, string $separator): array
+    {
+        $members = [''];
+        $depth = 0;
+        foreach (str_split($typeHint) as $character) {
+            $depth += match ($character) {
+                '<' => 1,
+                '>' => -1,
+                default => 0,
+            };
+            if ($character === $separator && $depth === 0) {
+                $members[] = '';
+                continue;
+            }
+            $members[array_key_last($members)] .= $character;
+        }
+
+        return $members;
+    }
+
+    private function withBracketsOfACollectionOfCollectionsRead(string $member): string
+    {
+        $collectionsAround = 0;
+        while (str_ends_with($member, '[]')) {
+            $member = substr($member, 0, -2);
+            $collectionsAround++;
+        }
+        if ($collectionsAround === 1 && ! str_contains($member, '<')) {
+            return $member . '[]';
+        }
+
+        return str_repeat('array<', $collectionsAround) . $member . str_repeat('>', $collectionsAround);
+    }
+
+    private function getPromotedPropertyDocblockTypeHint(ReflectionProperty $reflectionProperty): ?string
+    {
+        if (! $reflectionProperty->isPromoted()) {
+            return null;
+        }
+        preg_match_all(self::METHOD_DOC_BLOCK_TYPE_HINT_REGEX, (string) $reflectionProperty->getDeclaringClass()->getConstructor()?->getDocComment(), $matchedDocBlockParameterTypes);
+        $parameterIndex = array_search($reflectionProperty->getName(), $matchedDocBlockParameterTypes[2], true);
+
+        $typeHint = $parameterIndex === false ? null : $matchedDocBlockParameterTypes[1][$parameterIndex];
+
+        return $typeHint !== null && (str_contains($typeHint, '[]') || str_contains($typeHint, '<')) ? $typeHint : null;
     }
 
     public function getReturnType(ReflectionClass $analyzedClass, string $methodName): Type

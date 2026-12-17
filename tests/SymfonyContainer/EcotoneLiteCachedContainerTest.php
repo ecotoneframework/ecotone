@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Test\Ecotone\SymfonyContainer;
 
+use Ecotone\Api\Attribute\BusinessMethod;
 use Ecotone\Api\Attribute\CommandHandler;
 use Ecotone\Api\Attribute\Payload;
 use Ecotone\Api\Gateway\CommandBus;
@@ -70,10 +71,31 @@ class EcotoneLiteCachedContainerTest extends TestCase
 
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionMessageMatches(
-            '#^Ecotone cache file ' . preg_quote($containerDirectory, '#') . '/EcotoneCachedContainer_[0-9a-f]{32}\.php could not be written\. Make the directory ' . preg_quote($containerDirectory, '#') . ' writable for the user running the application and check that the disk is not full, ' . self::ANOTHER_CACHE_DIRECTORY . '$#',
+            '#^Ecotone cache directory ' . preg_quote($containerDirectory, '#') . '/Container[0-9A-Za-z]+ could not be created\. Make the directory ' . preg_quote($containerDirectory, '#') . ' writable for the user running the application, ' . self::ANOTHER_CACHE_DIRECTORY . '$#',
         );
 
         $this->bootWithCacheIn($cacheDirectory, new CachedCommandHandlerService());
+    }
+
+    public function test_cache_file_that_cannot_be_written_is_refused_with_the_ways_out(): void
+    {
+        $cacheDirectory = $this->uniqueCacheDirectory();
+        $booted = EcotoneLite::bootstrap(
+            classesToResolve: [GatewayUsedOnceItsCacheIsReadOnly::class],
+            containerOrAvailableServices: [new CachedCommandHandlerService()],
+            enabledModules: [],
+            useCachedVersion: true,
+            cacheDirectoryPath: $cacheDirectory,
+        );
+        [$containerDirectory] = glob($cacheDirectory . '/ecotone/*');
+        chmod($containerDirectory, 0555);
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessageMatches(
+            '#^Ecotone cache file ' . preg_quote($containerDirectory, '#') . '/\w+\.php could not be written\. Make the directory ' . preg_quote($containerDirectory, '#') . ' writable for the user running the application and check that the disk is not full, ' . self::ANOTHER_CACHE_DIRECTORY . '$#',
+        );
+
+        $booted->getGatewayByName(GatewayUsedOnceItsCacheIsReadOnly::class);
     }
 
     public function test_cache_file_that_cannot_be_replaced_is_refused_with_the_ways_out(): void
@@ -177,4 +199,13 @@ class CachedCommandHandlerService
     {
         $this->received[] = $payload;
     }
+}
+
+/**
+ * licence Apache-2.0
+ */
+interface GatewayUsedOnceItsCacheIsReadOnly
+{
+    #[BusinessMethod('cache.command')]
+    public function send(string $payload): void;
 }

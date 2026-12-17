@@ -27,6 +27,7 @@ use Ecotone\Api\Modelling\WithAggregateVersioning;
 use Ecotone\Api\Tracing\ExecutionRecording;
 use Ecotone\Api\Tracing\TracingConfiguration;
 use Ecotone\Api\Tracing\TracingLevel;
+use Ecotone\Messaging\Config\ConfigurationException;
 use Ecotone\Test\Flow\FlowScenarioCatalogue;
 use Ecotone\Test\LicenceTesting;
 use RuntimeException;
@@ -329,6 +330,36 @@ final class ExecutionRecordingCoverageTest extends TracingTestCase
         self::assertStep($lines, 'acknowledge', ['outcome: released back to the channel, the consumer stops', 'chosen by: final failure strategy resend']);
     }
 
+    public function test_a_consumer_that_stops_on_a_deleted_cached_container_is_recorded_with_that_reason(): void
+    {
+        $orders = new class () {
+            #[Asynchronous('orders')]
+            #[CommandHandler('order.place', endpointId: 'placeOrder')]
+            public function place(string $cacheDirectory): void
+            {
+                $greeter = EcotoneLite::bootstrap(classesToResolve: [GreeterOnCachedContainer::class], containerOrAvailableServices: [new GreeterOnCachedContainer()], enabledModules: [], useCachedVersion: true, cacheDirectoryPath: $cacheDirectory);
+                foreach ([...glob($cacheDirectory . '/ecotone/*/*.php'), ...glob($cacheDirectory . '/ecotone/*/*/*.php')] as $cachedFile) {
+                    unlink($cachedFile);
+                }
+                set_error_handler(static fn (): bool => true, E_WARNING);
+                try {
+                    $greeter->getQueryBus()->sendWithRouting('greet');
+                } finally {
+                    restore_error_handler();
+                }
+            }
+        };
+        $lines = $this->recorded(classes: [$orders::class], services: [$orders], extensionObjects: [SimpleMessageChannelBuilder::createQueueChannel('orders')], run: function (FlowTestSupport $ecotone): void {
+            $ecotone->sendCommandWithRouting('order.place', sys_get_temp_dir() . '/ecotone_recorded_deleted_container/' . uniqid('', true));
+            try {
+                $ecotone->run('orders', ExecutionPollingMetadata::createWithFinishWhenNoMessages(stopOnError: false));
+            } catch (ConfigurationException) {
+            }
+        });
+
+        self::assertStep($lines, 'acknowledge', ['outcome: released back to the channel, the consumer stops', 'chosen by: deleted cached container']);
+    }
+
     /**
      * @param list<class-string> $classes
      * @param list<object> $services
@@ -507,5 +538,17 @@ final class ExecutionRecordedOrderWasPlaced
 {
     public function __construct(public readonly string $orderId)
     {
+    }
+}
+
+/**
+ * licence Apache-2.0
+ */
+final class GreeterOnCachedContainer
+{
+    #[QueryHandler('greet')]
+    public function greet(): string
+    {
+        return 'hello';
     }
 }

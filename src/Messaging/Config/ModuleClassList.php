@@ -176,6 +176,7 @@ class ModuleClassList
 
     public const DBAL_MODULES = [
         'Ecotone\Dbal\Gathering\DbalGatheringModule',
+        'Ecotone\Dbal\DataProtection\DbalDataProtectionModule',
         DbalBatchForwardingModule::class,
         DbalConnectionModule::class,
         DbalDeadLetterModule::class,

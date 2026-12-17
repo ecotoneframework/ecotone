@@ -8,6 +8,7 @@ use Ecotone\Api\ExtensionObject\PollableChannelConfiguration;
 use Ecotone\Api\Lite\EcotoneLite;
 use Ecotone\Api\Lite\Test\FlowTestSupport;
 use Ecotone\Test\ChannelTestSupport;
+use Ecotone\Test\LicenceTesting;
 use PHPUnit\Framework\TestCase;
 use Test\Ecotone\Messaging\Fixture\HighThroughputPublishing\AsyncOrderSubscriber;
 use Test\Ecotone\Messaging\Fixture\HighThroughputPublishing\FakeTransactionModule;
@@ -71,6 +72,7 @@ final class HighThroughputPublishingCollectorMatrixTest extends TestCase
                 InMemoryHighThroughputPublishingChannelBuilder::create('async_orders'),
             ],
             enabledModules: [],
+            licenceKey: LicenceTesting::VALID_LICENCE,
         );
     }
 }

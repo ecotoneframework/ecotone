@@ -106,14 +106,14 @@ final class UnregisteredHandlerFinder
             : $routingKeyOrClass;
 
         /** @var SplFileInfo $file */
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, RecursiveDirectoryIterator::SKIP_DOTS), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD) as $file) {
             $path = $file->getPathname();
             if ($file->getExtension() !== 'php' || isset($this->inspectedFiles[$path])) {
                 continue;
             }
             $this->inspectedFiles[$path] = true;
 
-            $content = (string) file_get_contents($path);
+            $content = (string) @file_get_contents($path);
             if (! str_contains($content, $attributeShortName) || ! str_contains($content, $searchedText)) {
                 continue;
             }

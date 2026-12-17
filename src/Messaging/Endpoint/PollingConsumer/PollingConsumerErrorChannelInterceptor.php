@@ -9,6 +9,7 @@ use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\Interceptor\MethodInvocation;
 use Ecotone\Api\Messaging\Message;
 use Ecotone\Api\Messaging\MessageHeaders;
+use Ecotone\Messaging\Config\CachedContainerDeletedException;
 use Ecotone\Messaging\Handler\ChannelResolver;
 use Ecotone\Messaging\Handler\Gateway\ErrorChannelService;
 use Throwable;
@@ -31,6 +32,10 @@ class PollingConsumerErrorChannelInterceptor
         try {
             return $methodInvocation->proceed();
         } catch (Throwable $exception) {
+            if (CachedContainerDeletedException::isReasonOf($exception) && $this->canBePutBack($requestMessage)) {
+                throw $exception;
+            }
+
             if ($this->failureAnswer->answered($requestMessage, $exception)) {
                 return;
             }
@@ -39,6 +44,11 @@ class PollingConsumerErrorChannelInterceptor
                 throw $exception;
             }
         }
+    }
+
+    private function canBePutBack(Message $requestMessage): bool
+    {
+        return $requestMessage->getHeaders()->containsKey(MessageHeaders::CONSUMER_ACK_HEADER_LOCATION);
     }
 
     private function tryToSendToErrorChannel(Throwable $exception, Message $requestMessage): bool

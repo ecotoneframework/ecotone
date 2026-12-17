@@ -35,6 +35,13 @@ final class RecordedAcknowledgeConfirmationInterceptor extends AcknowledgeConfir
         return $result;
     }
 
+    protected function putBackAfterContainerWasDeleted(AcknowledgementCallback $acknowledgementCallback): void
+    {
+        $acknowledgementCallback instanceof RecordedAcknowledgementCallback
+            ? $acknowledgementCallback->releaseAfterContainerWasDeleted()
+            : $acknowledgementCallback->release();
+    }
+
     private static function acknowledgementOf(Message $message): ?AcknowledgementCallback
     {
         $headers = $message->getHeaders();

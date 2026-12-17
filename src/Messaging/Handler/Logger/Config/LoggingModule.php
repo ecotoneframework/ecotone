@@ -13,12 +13,14 @@ use Ecotone\Api\Attribute\ModuleAnnotation;
 use Ecotone\Api\ExtensionObject\ModulePackageList;
 use Ecotone\Api\Interceptor\Precedence;
 use Ecotone\Messaging\Config\Annotation\AnnotationModule;
+use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\ExtensionObjectResolver;
 use Ecotone\Messaging\Config\Annotation\ModuleConfiguration\NoExternalConfigurationModule;
 use Ecotone\Messaging\Config\Configuration;
 use Ecotone\Messaging\Config\Container\Reference;
 use Ecotone\Messaging\Config\ModuleReferenceSearchService;
 use Ecotone\Messaging\Conversion\ConversionService;
 use Ecotone\Messaging\Handler\InterfaceToCallRegistry;
+use Ecotone\Messaging\Handler\Logger\LoggedPayloadConversionRegistration;
 use Ecotone\Messaging\Handler\Logger\LoggingGateway;
 use Ecotone\Messaging\Handler\Logger\LoggingInterceptor;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\AroundInterceptorBuilder;
@@ -45,7 +47,7 @@ final class LoggingModule extends NoExternalConfigurationModule implements Annot
     {
         $messagingConfiguration->registerServiceDefinition(LoggingInterceptor::class, [
             Reference::to(LoggingGateway::class),
-            Reference::to(ConversionService::class),
+            Reference::to(ExtensionObjectResolver::resolveUnique(className: LoggedPayloadConversionRegistration::class, extensionObjects: $extensionObjects, default: new LoggedPayloadConversionRegistration(ConversionService::class))->serviceReference),
         ]);
 
         $messagingConfiguration->registerBeforeMethodInterceptor(

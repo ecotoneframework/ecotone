@@ -65,13 +65,13 @@ class EventSourcedRepositoryAdapter implements AggregateRepository
                 try {
                     $aggregate = $documentStore->findDocument(self::getSnapshotCollectionName($aggregateClassName), self::getSnapshotDocumentId($identifiers));
                 } catch (DocumentException $documentException) {
-                    $this->logger->error("Failure during loading snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . '. Snapshot ignored to self system system. Error: ' . $documentException->getMessage(), [
+                    $this->logger->warning("Failure during loading snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . '. Snapshot ignored to self-heal system. Error: ' . $documentException->getMessage(), [
                         'exception' => $documentException,
                     ]);
                 }
 
                 if ($aggregate !== null && ! $this->foldShapeStoredWith($documentStore, $aggregateClassName, $identifiers)) {
-                    $this->logger->error("Snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . ' was taken with a different set of #[Apply] events than the class declares now. Snapshot ignored to self-heal system.');
+                    $this->logger->warning("Snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . ' was taken with a different set of #[Apply] events than the class declares now. Snapshot ignored to self-heal system.');
                     $aggregate = null;
                 }
 
@@ -79,11 +79,11 @@ class EventSourcedRepositoryAdapter implements AggregateRepository
                     $aggregateVersion = $this->versionStoredBesideSnapshot($documentStore, $aggregateClassName, $identifiers) ?? $this->versionKeptInStateOf($aggregate);
                     Assert::isTrue($aggregateVersion === null || $aggregateVersion > 0, sprintf('Serialization for snapshot of %s is set incorrectly, it does not serialize aggregate version', $aggregate::class));
                     if ($aggregateVersion === null) {
-                        $this->logger->error("Snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . ' was stored without the version it was taken at. Snapshot ignored to self-heal system.');
+                        $this->logger->warning("Snapshot for aggregate {$aggregateClassName} with identifiers " . json_encode($identifiers) . ' was stored without the version it was taken at. Snapshot ignored to self-heal system.');
                         $aggregate = null;
                     }
                 } elseif ($aggregate !== null) {
-                    $this->logger->error("Snapshot for aggregate {$aggregateClassName} was found, but it is not instance of {$aggregateClassName}. It is type of " . gettype($aggregate) . '. Snapshot ignored to self-heal system.');
+                    $this->logger->warning("Snapshot for aggregate {$aggregateClassName} was found, but it is not instance of {$aggregateClassName}. It is type of " . gettype($aggregate) . '. Snapshot ignored to self-heal system.');
                     $aggregate = null;
                 }
             }

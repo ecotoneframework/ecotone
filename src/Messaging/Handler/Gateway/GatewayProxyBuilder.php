@@ -299,42 +299,14 @@ class GatewayProxyBuilder implements InterceptedEndpoint, CompilableBuilder
             Assert::isTrue(is_a($replyChannelDefinition->getClassName(), PollableChannel::class, true), 'Reply channel must be pollable');
         }
 
-        $methodArgumentConverters = [];
-        if ($this->replyContentType) {
-            $methodArgumentConverters[] = GatewayHeaderValueBuilder::create(MessageHeaders::REPLY_CONTENT_TYPE, $this->replyContentType)->compile($builder, $interfaceToCall);
-        }
-        if ($interfaceToCall->hasFirstParameter() && ! $this->hasConverterFor($interfaceToCall->getFirstParameter())) {
-            $methodArgumentConverters[] = GatewayPayloadBuilder::create($interfaceToCall->getFirstParameter()->getName())->compile($builder, $interfaceToCall);
-        }
-        if ($interfaceToCall->hasSecondParameter() && ! $this->hasConverterFor($interfaceToCall->getSecondParameter())) {
-            if ($interfaceToCall->getSecondParameter()->getTypeDescriptor()->isArrayButNotClassBasedCollection()) {
-                $methodArgumentConverters[] = GatewayHeadersBuilder::create($interfaceToCall->getSecondParameter()->getName())->compile($builder, $interfaceToCall);
-            }
-        }
-
-        foreach ($this->methodArgumentConverters as $messageConverterBuilder) {
-            /** This need to evaluated first, as other Header Converters may replace given Message Header */
-            if ($messageConverterBuilder instanceof GatewayHeadersBuilder) {
-                array_unshift($methodArgumentConverters, $messageConverterBuilder->compile($builder, $interfaceToCall));
-            } else {
-                $methodArgumentConverters[] = $messageConverterBuilder->compile($builder, $interfaceToCall);
-            }
-        }
-
-        if (empty($methodArgumentConverters) && $interfaceToCall->hasMoreThanOneParameter()) {
-            throw InvalidArgumentException::create("You need to pass method argument converts for {$interfaceToCall}");
-        }
-
-        if (empty($methodArgumentConverters) && $interfaceToCall->hasSingleParameter()) {
-            $methodArgumentConverters = [GatewayPayloadBuilder::create($interfaceToCall->getFirstParameter()->getName())->compile($builder, $interfaceToCall)];
-        }
+        $parameterConverters = $this->parameterConvertersInOrderTheyAreApplied($interfaceToCall);
 
         $internalHandlerReference = $this->compileGatewayInternalProcessor($builder, $errorChannelResolver);
 
         return new Definition(Gateway::class, [
             new Definition(MethodCallToMessageConverter::class, [
-                $methodArgumentConverters,
-                $interfaceToCall->getInterfaceParametersNames(),
+                array_map(fn (GatewayParameterConverterBuilder $converter) => $converter->compile($builder, $interfaceToCall), $parameterConverters),
+                array_map(fn (GatewayParameterConverterBuilder $converter) => $this->positionOfParameterHandledBy($converter, $interfaceToCall), $parameterConverters),
                 new Reference(MessageBuilder::class),
             ]),
             $interfaceToCall->getReturnType(),
@@ -347,6 +319,66 @@ class GatewayProxyBuilder implements InterceptedEndpoint, CompilableBuilder
             $internalHandlerReference,
             new Reference(MessageBuilder::class),
         ]);
+    }
+
+    /**
+     * @return GatewayParameterConverterBuilder[]
+     */
+    private function parameterConvertersInOrderTheyAreApplied(InterfaceToCall $interfaceToCall): array
+    {
+        $converters = [];
+        if ($this->replyContentType) {
+            $converters[] = GatewayHeaderValueBuilder::create(MessageHeaders::REPLY_CONTENT_TYPE, $this->replyContentType);
+        }
+        if ($interfaceToCall->hasFirstParameter() && ! $this->hasConverterFor($interfaceToCall->getFirstParameter())) {
+            $converters[] = GatewayPayloadBuilder::create($interfaceToCall->getFirstParameter()->getName());
+        }
+        if ($interfaceToCall->hasSecondParameter() && ! $this->hasConverterFor($interfaceToCall->getSecondParameter())) {
+            if ($interfaceToCall->getSecondParameter()->getTypeDescriptor()->isArrayButNotClassBasedCollection()) {
+                $converters[] = GatewayHeadersBuilder::create($interfaceToCall->getSecondParameter()->getName());
+            }
+        }
+
+        foreach ($this->methodArgumentConverters as $converter) {
+            /** This need to evaluated first, as other Header Converters may replace given Message Header */
+            if ($converter instanceof GatewayHeadersBuilder) {
+                array_unshift($converters, $converter);
+            } else {
+                $converters[] = $converter;
+            }
+        }
+
+        if ($converters === [] && $interfaceToCall->hasMoreThanOneParameter()) {
+            throw InvalidArgumentException::create("You need to pass method argument converts for {$interfaceToCall}");
+        }
+        if ($converters === [] && $interfaceToCall->hasSingleParameter()) {
+            $converters[] = GatewayPayloadBuilder::create($interfaceToCall->getFirstParameter()->getName());
+        }
+
+        $payloadConverters = [];
+        $headerConverters = [];
+        foreach ($converters as $converter) {
+            $position = $this->positionOfParameterHandledBy($converter, $interfaceToCall);
+            if ($converter instanceof GatewayPayloadBuilder || $converter instanceof GatewayPayloadExpressionBuilder) {
+                $payloadConverters[$position ?? -1] = $converter;
+            } elseif ($position !== null || $converter instanceof GatewayHeaderValueBuilder) {
+                $headerConverters[] = $converter;
+            }
+        }
+        ksort($payloadConverters);
+
+        return [...array_slice($payloadConverters, offset: 0, length: 1), ...$headerConverters];
+    }
+
+    private function positionOfParameterHandledBy(GatewayParameterConverterBuilder $converter, InterfaceToCall $interfaceToCall): ?int
+    {
+        foreach (array_values($interfaceToCall->getInterfaceParameters()) as $position => $parameter) {
+            if ($converter->isHandling($parameter)) {
+                return $position;
+            }
+        }
+
+        return null;
     }
 
     private function compileGatewayInternalProcessor(MessagingContainerBuilder $builder, GatewayErrorChannelResolver $errorChannelResolver): Definition

@@ -6,7 +6,6 @@ namespace Ecotone\Messaging\Handler\Gateway\ParameterToMessageConverter;
 
 use Ecotone\Api\Messaging\MessageBuilder;
 use Ecotone\Messaging\Handler\Gateway\GatewayParameterConverter;
-use Ecotone\Messaging\Handler\MethodArgument;
 
 /**
  * Class StaticHeaderMessageArgumentConverter
@@ -49,17 +48,9 @@ class GatewayHeaderValueConverter implements GatewayParameterConverter
     /**
      * @inheritDoc
      */
-    public function convertToMessage(?MethodArgument $methodArgument, MessageBuilder $messageBuilder): MessageBuilder
+    public function convertToMessage(mixed $argument, MessageBuilder $messageBuilder): MessageBuilder
     {
         return $messageBuilder
                 ->setHeader($this->headerName, $this->headerValue);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function isSupporting(?MethodArgument $methodArgument): bool
-    {
-        return true;
     }
 }

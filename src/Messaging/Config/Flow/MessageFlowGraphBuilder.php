@@ -139,6 +139,9 @@ final class MessageFlowGraphBuilder
         foreach ($facts->instantiations as $instantiation) {
             $messageId = 'message:' . $instantiation['class'];
             $call = $instantiation['enclosingCall'];
+            if ($call !== null && in_array($instantiation['receiver'], ['this', 'self', 'static'], true) && $flow->hasHandlerMethod((string) ($handler->attributes['class'] ?? ''), $call)) {
+                continue;
+            }
             if (! $flow->hasNode($messageId)) {
                 if (in_array($call, self::EVENT_CALLS, true) || ($call === null && $instantiation['returned'] && $this->implicitEmissionOf($flow, $handler) === 'return')) {
                     $flow->addNode($this->unhandledMessage($instantiation['class'], FlowNodeKind::EVENT));

@@ -5,10 +5,6 @@ declare(strict_types=1);
 namespace Ecotone\Messaging\Handler\Gateway;
 
 use Ecotone\Api\Messaging\MessageBuilder;
-use Ecotone\Messaging\Handler\Gateway\ParameterToMessageConverter\GatewayPayloadConverter;
-use Ecotone\Messaging\Handler\Gateway\ParameterToMessageConverter\GatewayPayloadExpressionConverter;
-use Ecotone\Messaging\Handler\MethodArgument;
-use Ecotone\Messaging\Support\Assert;
 
 /**
  * Class MethodCallToMessageConverter
@@ -21,68 +17,25 @@ use Ecotone\Messaging\Support\Assert;
 class MethodCallToMessageConverter
 {
     /**
-     * @param array|GatewayParameterConverter[] $methodArgumentConverters
-     * @param string[] $parameterNames
+     * @param array<int, GatewayParameterConverter> $convertersInOrder
+     * @param array<int, int|null> $argumentPositionsOfConverters
      */
-    public function __construct(private array $methodArgumentConverters, private array $parameterNames, private MessageBuilder $messageBuilder)
+    public function __construct(private array $convertersInOrder, private array $argumentPositionsOfConverters, private MessageBuilder $messageBuilder)
     {
-        Assert::allInstanceOfType($methodArgumentConverters, GatewayParameterConverter::class);
     }
 
     public function convert(array $methodArgumentValues): MessageBuilder
     {
-        $methodArguments = [];
-        for ($index = 0; $index < count($methodArgumentValues); $index++) {
-            $methodValue = $methodArgumentValues[$index];
-            $methodArguments[] = MethodArgument::createWith($this->parameterNames[$index], $methodValue);
-        }
-        return $this->convertFor($this->getMessageBuilderUsingPayloadConverter($methodArguments), $methodArguments);
-    }
-
-    /**
-     * @param MethodArgument[] $methodArguments
-     */
-    private function convertFor(MessageBuilder $messageBuilder, array $methodArguments): MessageBuilder
-    {
-        Assert::allInstanceOfType($methodArguments, MethodArgument::class);
-
-        foreach ($this->methodArgumentConverters as $methodParameterConverter) {
-            if (empty($methodArguments) &&  ! $this->isPayloadConverter($methodParameterConverter) && $methodParameterConverter->isSupporting(null)) {
-                $messageBuilder = $methodParameterConverter->convertToMessage(null, $messageBuilder);
-                continue;
-            }
-
-            foreach ($methodArguments as $methodArgument) {
-                if (! $this->isPayloadConverter($methodParameterConverter) && $methodParameterConverter->isSupporting($methodArgument)) {
-                    $messageBuilder = $methodParameterConverter->convertToMessage($methodArgument, $messageBuilder);
-                    break;
-                }
+        $messageBuilder = $this->messageBuilder->withPayload('');
+        foreach ($this->convertersInOrder as $key => $converter) {
+            $position = $this->argumentPositionsOfConverters[$key];
+            if ($position === null) {
+                $messageBuilder = $converter->convertToMessage(null, $messageBuilder);
+            } elseif (array_key_exists($position, $methodArgumentValues)) {
+                $messageBuilder = $converter->convertToMessage($methodArgumentValues[$position], $messageBuilder);
             }
         }
 
         return $messageBuilder;
-    }
-
-    /**
-     * @param MethodArgument[] $methodArguments
-     * @return MessageBuilder
-     */
-    public function getMessageBuilderUsingPayloadConverter(array $methodArguments): MessageBuilder
-    {
-        $defaultBuilder = $this->messageBuilder->withPayload('');
-        foreach ($methodArguments as $methodArgument) {
-            foreach ($this->methodArgumentConverters as $methodParameterConverter) {
-                if ($this->isPayloadConverter($methodParameterConverter) && $methodParameterConverter->isSupporting($methodArgument)) {
-                    return $methodParameterConverter->convertToMessage($methodArgument, $defaultBuilder);
-                }
-            }
-        }
-
-        return $defaultBuilder;
-    }
-
-    private function isPayloadConverter(GatewayParameterConverter $methodParameterConverter): bool
-    {
-        return ($methodParameterConverter instanceof GatewayPayloadConverter || $methodParameterConverter instanceof GatewayPayloadExpressionConverter);
     }
 }

@@ -21,11 +21,12 @@ class ChannelResolverWithContainer implements ChannelResolver
             return $channelName;
         }
 
-        if (! $this->hasChannelWithName($channelName)) {
+        $channelReference = new ChannelReference($channelName);
+        if (! $this->container->has($channelReference)) {
             throw MessageChannelNotFound::create(sprintf('Channel with name "%s" was not found. Have you used correct name and annotated Message Handler correctly?', $channelName));
         }
 
-        return $this->container->get(new ChannelReference($channelName));
+        return $this->container->get($channelReference);
     }
 
     public function hasChannelWithName(string $channelName): bool

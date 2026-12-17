@@ -50,6 +50,10 @@ class LoggingService implements LoggingGateway, SubscribableLoggingGateway
 
     public function log($level, Stringable|string $message, Message|array $context = [], array $additionalContext = []): void
     {
+        if ($this->loggers === []) {
+            return;
+        }
+
         $resultingContext = array_merge(
             $context instanceof Message ? [
                 'message_id' => $context->getHeaders()->getMessageId(),

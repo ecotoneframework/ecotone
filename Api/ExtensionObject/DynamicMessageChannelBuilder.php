@@ -35,6 +35,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
     /**
      * @param MessageChannelBuilder[] $internalMessageChannels
      * @param string[] $receivingChannelNames
+     * @param string[] $sendingChannelNames
      */
     private function __construct(
         private readonly string     $thisMessageChannelName,
@@ -42,6 +43,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
         private readonly Definition $channelReceivingStrategy,
         public readonly array       $internalMessageChannels = [],
         public readonly array       $receivingChannelNames = [],
+        public readonly array       $sendingChannelNames = [],
     ) {
         Assert::allInstanceOfType($internalMessageChannels, MessageChannelBuilder::class);
     }
@@ -60,6 +62,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
             new Definition(RoundRobinSendingStrategy::class, [$sendingChannelNames]),
             new Definition(RoundRobinReceivingStrategy::class, [$receivingChannelNames]),
             receivingChannelNames: $receivingChannelNames,
+            sendingChannelNames: $sendingChannelNames,
         );
     }
 
@@ -80,6 +83,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
             new Definition(RoundRobinSendingStrategy::class, [$channelNames]),
             new Definition(RoundRobinReceivingStrategy::class, [$channelNames]),
             receivingChannelNames: $channelNames,
+            sendingChannelNames: $channelNames,
         );
     }
 
@@ -98,6 +102,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
             $targetMessageChannel->getMessageChannelName(),
             new Definition(RoundRobinSendingStrategy::class, [[$targetMessageChannel->getMessageChannelName()]]),
             new Definition(NoReceivingStrategy::class, [$targetMessageChannel->getMessageChannelName()]),
+            sendingChannelNames: [$targetMessageChannel->getMessageChannelName()],
         ))->withInternalChannels([
             $targetMessageChannel->getMessageChannelName() => $targetMessageChannel,
         ]);
@@ -121,6 +126,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
             ]),
             new Definition(RoundRobinReceivingStrategy::class, [array_unique(array_merge(array_values($headerMapping)))]),
             receivingChannelNames: array_values(array_unique(array_values($headerMapping))),
+            sendingChannelNames: array_values(array_unique(array_filter([...array_values($headerMapping), $defaultChannelName]))),
         );
     }
 
@@ -142,6 +148,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
                 $requestChannelName,
             ]),
             receivingChannelNames: $channelNames,
+            sendingChannelNames: $channelNames,
         );
     }
 
@@ -155,7 +162,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
 
     public function withCustomSendingStrategy(string $requestChannelName): self
     {
-        return new self(...[...get_object_vars($this), 'channelSendingStrategy' => new Definition(CustomSendingStrategy::class, [
+        return new self(...[...get_object_vars($this), 'sendingChannelNames' => [], 'channelSendingStrategy' => new Definition(CustomSendingStrategy::class, [
             Reference::to(MessagingEntrypointService::class),
             $requestChannelName,
             Reference::to(MessageBuilder::class),
@@ -167,7 +174,7 @@ final class DynamicMessageChannelBuilder implements MessageChannelBuilder
      */
     public function withHeaderSendingStrategy(string $headerName, ?array $headerMapping = null, ?string $defaultChannelName = null): self
     {
-        return new self(...[...get_object_vars($this), 'channelSendingStrategy' => new Definition(HeaderSendingStrategy::class, [
+        return new self(...[...get_object_vars($this), 'sendingChannelNames' => array_values(array_unique(array_filter([...array_values($headerMapping ?? []), $defaultChannelName]))), 'channelSendingStrategy' => new Definition(HeaderSendingStrategy::class, [
             $headerName,
             $headerMapping,
             $defaultChannelName,

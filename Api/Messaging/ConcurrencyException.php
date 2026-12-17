@@ -27,6 +27,17 @@ class ConcurrencyException extends MessagingException
         ), self::errorCode());
     }
 
+    public static function forDataSubjectKey(string $subjectId): self
+    {
+        return new self(sprintf(
+            'The key of data subject %s was created by another process at the same moment, so this one cannot record its own. '
+            . 'The command bus and an asynchronous endpoint running in the DbalConfiguration database transaction retry by default, each attempt in a new transaction that reads the key the other process created; '
+            . 'raise those attempts with InstantRetryConfiguration::createWithDefaults()->withCommandBusRetry(true, 5) and ->withAsynchronousEndpointsRetry(true, 5). '
+            . 'Where the message is sent without a database transaction it is not retried by default: send it again, or configure delayed retries with ErrorHandlerConfiguration.',
+            $subjectId,
+        ), self::errorCode());
+    }
+
     public static function forStaleAggregate(string $aggregateType, string $aggregateId, int $expectedVersion, int $currentVersion): static
     {
         return static::create(sprintf(

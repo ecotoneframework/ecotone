@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Ecotone\Messaging\Handler\Gateway;
 
 use Ecotone\Api\Messaging\MessageBuilder;
-use Ecotone\Messaging\Handler\MethodArgument;
 
 /**
  * Interface ParameterDefinition
@@ -17,7 +16,5 @@ use Ecotone\Messaging\Handler\MethodArgument;
  */
 interface GatewayParameterConverter
 {
-    public function convertToMessage(?MethodArgument $methodArgument, MessageBuilder $messageBuilder): MessageBuilder;
-
-    public function isSupporting(?MethodArgument $methodArgument): bool;
+    public function convertToMessage(mixed $argument, MessageBuilder $messageBuilder): MessageBuilder;
 }

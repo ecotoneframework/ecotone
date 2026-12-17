@@ -16,14 +16,28 @@ use Ecotone\Api\Scheduling\Duration;
  */
 final class WaitingAfterEmptyReceives implements MessagePoller
 {
-    private const WAITS_IN_MILLISECONDS = [300, 900, 2700];
+    private const GROWING_WAITS_IN_MILLISECONDS = [300, 900, 2700];
+    private const SHORTEST_WAIT_IN_MILLISECONDS = [1];
 
     private int $emptyReceivesInARow = 0;
     private DatePoint $startedAt;
 
-    public function __construct(private MessagePoller $messagePoller, private EcotoneClockInterface $clock)
+    /**
+     * @param non-empty-list<int> $waitsInMilliseconds
+     */
+    private function __construct(private MessagePoller $messagePoller, private EcotoneClockInterface $clock, private array $waitsInMilliseconds)
     {
         $this->startedAt = $clock->now();
+    }
+
+    public static function growing(MessagePoller $messagePoller, EcotoneClockInterface $clock): self
+    {
+        return new self(messagePoller: $messagePoller, clock: $clock, waitsInMilliseconds: self::GROWING_WAITS_IN_MILLISECONDS);
+    }
+
+    public static function shortest(MessagePoller $messagePoller, EcotoneClockInterface $clock): self
+    {
+        return new self(messagePoller: $messagePoller, clock: $clock, waitsInMilliseconds: self::SHORTEST_WAIT_IN_MILLISECONDS);
     }
 
     public function receiveWithTimeout(PollingMetadata $pollingMetadata): ?Message
@@ -36,11 +50,14 @@ final class WaitingAfterEmptyReceives implements MessagePoller
             return $message;
         }
 
-        $wait = Duration::milliseconds(self::WAITS_IN_MILLISECONDS[min($this->emptyReceivesInARow, count(self::WAITS_IN_MILLISECONDS) - 1)]);
+        $wait = Duration::milliseconds($this->waitsInMilliseconds[min($this->emptyReceivesInARow, count($this->waitsInMilliseconds) - 1)]);
         $this->emptyReceivesInARow++;
         $nextReceiveAt = $receiveStartedAt->add($wait);
         if ($pollingMetadata->executionTimeLimitInMilliseconds > 0) {
-            $nextReceiveAt = min($nextReceiveAt, $this->startedAt->add(Duration::milliseconds($pollingMetadata->executionTimeLimitInMilliseconds)));
+            $nextReceiveAt = min($nextReceiveAt, max(
+                $this->startedAt->add(Duration::milliseconds($pollingMetadata->executionTimeLimitInMilliseconds)),
+                $receiveStartedAt->add(Duration::milliseconds(self::SHORTEST_WAIT_IN_MILLISECONDS[0])),
+            ));
         }
         if ($nextReceiveAt > $this->clock->now()) {
             $this->clock->sleep($nextReceiveAt->durationSince($this->clock->now()));

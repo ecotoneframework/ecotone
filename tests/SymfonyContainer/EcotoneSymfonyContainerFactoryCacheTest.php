@@ -42,9 +42,8 @@ class EcotoneSymfonyContainerFactoryCacheTest extends TestCase
         $builder->replace('aService', new Definition(ACachedService::class, ['first']));
         EcotoneSymfonyContainerFactory::build($builder, $cacheConfiguration);
 
-        foreach (glob($cacheConfiguration->getPath() . '/*') as $file) {
-            unlink($file);
-        }
+        $cachePath = $cacheConfiguration->getPath();
+        array_map(unlink(...), array_filter([...glob($cachePath . '/*'), ...glob($cachePath . '/*/*')], is_file(...)));
 
         self::assertNull(EcotoneSymfonyContainerFactory::loadCached($cacheConfiguration));
 

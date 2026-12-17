@@ -38,6 +38,9 @@ final class AtomicFile
             return;
         }
 
-        throw ConfigurationException::create("Ecotone cache directory {$directory} could not be created. Create it, make its parent directory writable for the user running the application," . self::ANOTHER_CACHE_DIRECTORY);
+        $parentDirectory = dirname($directory);
+        $wayOut = is_dir($parentDirectory) ? "Make the directory {$parentDirectory} writable" : 'Create it, make its parent directory writable';
+
+        throw ConfigurationException::create("Ecotone cache directory {$directory} could not be created. {$wayOut} for the user running the application," . self::ANOTHER_CACHE_DIRECTORY);
     }
 }

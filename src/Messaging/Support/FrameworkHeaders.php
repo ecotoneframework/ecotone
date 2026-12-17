@@ -18,6 +18,46 @@ use Ecotone\Modelling\DecisionModel\DecisionModelLoadedState;
  */
 final class FrameworkHeaders
 {
+    private const CORE_HEADERS = [
+        GatheringHeaders::MANUAL_RELEASE => true,
+        GatheringHeaders::TIMEOUT => true,
+        GatheringHeaders::GROUP_ID => true,
+        GatheringHeaders::PART_NUMBER => true,
+        GatheringHeaders::SIZE => true,
+        GatheringHeaders::CHANNEL_NAME => true,
+        GatheringHeaders::NO_RESULT => true,
+        MessageHeaders::MESSAGE_ID => true,
+        MessageHeaders::MESSAGE_CORRELATION_ID => true,
+        MessageHeaders::PARENT_MESSAGE_ID => true,
+        MessageHeaders::CONTENT_TYPE => true,
+        MessageHeaders::TYPE_ID => true,
+        MessageHeaders::CONTENT_ENCODING => true,
+        MessageHeaders::TIMESTAMP => true,
+        MessageHeaders::ROUTING_SLIP => true,
+        MessageHeaders::ORCHESTRATOR_SLIP_STEPS => true,
+        MessageHeaders::REPLY_CHANNEL => true,
+        MessageHeaders::ERROR_CHANNEL => true,
+        MessageHeaders::SEQUENCE_NUMBER => true,
+        MessageHeaders::SEQUENCE_SIZE => true,
+        MessageHeaders::PRIORITY => true,
+        MessageHeaders::DUPLICATE_MESSAGE => true,
+        MessageHeaders::TIME_TO_LIVE => true,
+        MessageHeaders::DELIVERY_DELAY => true,
+        MessageHeaders::POLLED_CHANNEL_NAME => true,
+        MessageHeaders::INBOUND_REQUEST_CHANNEL => true,
+        MessageHeaders::REPLY_CONTENT_TYPE => true,
+        MessagingEntrypointService::ENTRYPOINT => true,
+        MessageHeaders::TRACING_ID => true,
+        MessageHeaders::TRACEPARENT => true,
+        MessageHeaders::TRACESTATE => true,
+        MessageHeaders::TRACING_DELIVERY => true,
+        MessageHeaders::DEAD_LETTER_PARTITION_RELEASE => true,
+        MessageHeaders::DEAD_LETTER_PARTITION_ORDER_IGNORED => true,
+        MessageHeaders::DEAD_LETTER_PARTITION_TRACKING_NAME => true,
+        MessageHeaders::DEAD_LETTER_PARTITION_KEY => true,
+        MessageHeaders::DEAD_LETTER_PARTITION_POSITION => true,
+    ];
+
     public static function propagateContextHeaders(array $context, array $headers): array
     {
         $headers = array_merge($context, $headers);
@@ -101,11 +141,7 @@ final class FrameworkHeaders
 
     private static function unsetCoreFrameworkHeaders(array $metadata): array
     {
-        foreach (self::getFrameworksHeaderNames() as $frameworksHeaderName) {
-            unset($metadata[$frameworksHeaderName]);
-        }
-
-        return $metadata;
+        return array_diff_key($metadata, self::CORE_HEADERS);
     }
 
     private static function unsetAsyncKeys(array $metadata): array
@@ -138,48 +174,5 @@ final class FrameworkHeaders
         );
 
         return $metadata;
-    }
-
-    private static function getFrameworksHeaderNames(): array
-    {
-        return [
-            GatheringHeaders::MANUAL_RELEASE,
-            GatheringHeaders::TIMEOUT,
-            GatheringHeaders::GROUP_ID,
-            GatheringHeaders::PART_NUMBER,
-            GatheringHeaders::SIZE,
-            GatheringHeaders::CHANNEL_NAME,
-            GatheringHeaders::NO_RESULT,
-            MessageHeaders::MESSAGE_ID,
-            MessageHeaders::MESSAGE_CORRELATION_ID,
-            MessageHeaders::PARENT_MESSAGE_ID,
-            MessageHeaders::CONTENT_TYPE,
-            MessageHeaders::TYPE_ID,
-            MessageHeaders::CONTENT_ENCODING,
-            MessageHeaders::TIMESTAMP,
-            MessageHeaders::ROUTING_SLIP,
-            MessageHeaders::ORCHESTRATOR_SLIP_STEPS,
-            MessageHeaders::REPLY_CHANNEL,
-            MessageHeaders::ERROR_CHANNEL,
-            MessageHeaders::SEQUENCE_NUMBER,
-            MessageHeaders::SEQUENCE_SIZE,
-            MessageHeaders::PRIORITY,
-            MessageHeaders::DUPLICATE_MESSAGE,
-            MessageHeaders::TIME_TO_LIVE,
-            MessageHeaders::DELIVERY_DELAY,
-            MessageHeaders::POLLED_CHANNEL_NAME,
-            MessageHeaders::INBOUND_REQUEST_CHANNEL,
-            MessageHeaders::REPLY_CONTENT_TYPE,
-            MessagingEntrypointService::ENTRYPOINT,
-            MessageHeaders::TRACING_ID,
-            MessageHeaders::TRACEPARENT,
-            MessageHeaders::TRACESTATE,
-            MessageHeaders::TRACING_DELIVERY,
-            MessageHeaders::DEAD_LETTER_PARTITION_RELEASE,
-            MessageHeaders::DEAD_LETTER_PARTITION_ORDER_IGNORED,
-            MessageHeaders::DEAD_LETTER_PARTITION_TRACKING_NAME,
-            MessageHeaders::DEAD_LETTER_PARTITION_KEY,
-            MessageHeaders::DEAD_LETTER_PARTITION_POSITION,
-        ];
     }
 }

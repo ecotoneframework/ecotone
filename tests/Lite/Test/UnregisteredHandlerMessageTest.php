@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Test\Ecotone\Lite\Test;
 
+use Composer\Autoload\ClassLoader;
 use Ecotone\Api\Lite\EcotoneLite;
 use PHPUnit\Framework\TestCase;
 use Test\Ecotone\Lite\Fixtures\UnregisteredHandler\Command\ReserveShippingSlot;
@@ -38,6 +39,26 @@ final class UnregisteredHandlerMessageTest extends TestCase
         $this->expectExceptionMessage("Can't send command to shipping.cancelSlot. It is handled by Test\\Ecotone\\Lite\\Fixtures\\UnregisteredHandler\\ShippingSlotReservationHandler::cancel(), which is not registered in this Ecotone Lite bootstrap.");
 
         $ecotone->sendCommandWithRouting('shipping.cancelSlot', 'order-1');
+    }
+
+    public function test_directory_of_the_application_that_cannot_be_read_does_not_hide_the_class_to_register(): void
+    {
+        $directory = sys_get_temp_dir() . '/' . str_repeat('ecotone_unreadable_application_directory_', 5) . uniqid();
+        mkdir($directory);
+        mkdir($directory . '/locked', 0000);
+        $applicationClasses = new ClassLoader($directory);
+        $applicationClasses->addPsr4('ApplicationWithUnreadableDirectory\\', $directory);
+        $applicationClasses->register();
+
+        $this->expectExceptionMessage("Can't send command to shipping.cancelSlot. It is handled by Test\\Ecotone\\Lite\\Fixtures\\UnregisteredHandler\\ShippingSlotReservationHandler::cancel(), which is not registered in this Ecotone Lite bootstrap.");
+
+        try {
+            EcotoneLite::bootstrapFlowTesting([], [], enabledModules: [])->sendCommandWithRouting('shipping.cancelSlot', 'order-1');
+        } finally {
+            $applicationClasses->unregister();
+            rmdir($directory . '/locked');
+            rmdir($directory);
+        }
     }
 
     public function test_query_handled_by_a_class_missing_from_the_bootstrap_names_the_class_to_register(): void

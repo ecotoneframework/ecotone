@@ -47,6 +47,17 @@ final class InferredFlow
         return isset($this->nodes[$id]);
     }
 
+    public function hasHandlerMethod(string $class, string $method): bool
+    {
+        foreach ($this->nodes as $node) {
+            if ($node->kind->isHandler() && ($node->attributes['class'] ?? null) === $class && ($node->attributes['method'] ?? null) === $method) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function node(string $id): FlowNode
     {
         return $this->nodes[$id];

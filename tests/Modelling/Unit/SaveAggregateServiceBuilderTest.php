@@ -91,7 +91,7 @@ class SaveAggregateServiceBuilderTest extends TestCase
             $ticket,
             $ecotoneLite->getGateway(DocumentStore::class)->getDocument(self::TICKET_SNAPSHOTS, '1')
         );
-        $this->assertCount(0, $stubLogger->getError());
+        $this->assertSame([], [...$stubLogger->getWarning(), ...$stubLogger->getError()]);
     }
 
     public function test_recovering_from_undesired_snapshot()
@@ -113,7 +113,8 @@ class SaveAggregateServiceBuilderTest extends TestCase
             $ecotoneLite->getAggregate(Ticket::class, ['ticketId' => $ticketId]),
             $ecotoneLite->getGateway(DocumentStore::class)->getDocument(self::TICKET_SNAPSHOTS, '1')
         );
-        $this->assertCount(1, $stubLogger->getError());
+        $this->assertCount(1, $stubLogger->getWarning());
+        $this->assertSame([], $stubLogger->getError());
     }
 
     public function test_recovering_from_conversion_exception()
@@ -135,7 +136,8 @@ class SaveAggregateServiceBuilderTest extends TestCase
             $ecotoneLite->getAggregate(Ticket::class, ['ticketId' => $ticketId]),
             $ecotoneLite->getGateway(DocumentStore::class)->getDocument(self::TICKET_SNAPSHOTS, '1')
         );
-        $this->assertCount(1, $stubLogger->getError());
+        $this->assertCount(1, $stubLogger->getWarning());
+        $this->assertSame([], $stubLogger->getError());
     }
 
     public function test_snapshoting_different_aggregate_instances()

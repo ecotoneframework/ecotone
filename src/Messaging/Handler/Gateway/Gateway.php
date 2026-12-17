@@ -25,13 +25,20 @@ use Throwable;
  */
 class Gateway implements NonProxyGateway
 {
+    private readonly bool $canReturnValue;
+    private readonly bool $returnsMessage;
+    private readonly bool $returnsReplyUnconverted;
+
     public function __construct(
         private MethodCallToMessageConverter $methodCallToMessageConverter,
-        private ?Type $returnType,
+        ?Type $returnType,
         private GatewayReplyConverter $gatewayReplyConverter,
         private MessageProcessor $gatewayInternalProcessor,
         private MessageBuilder $messageBuilder,
     ) {
+        $this->canReturnValue = $returnType?->isVoid() === false;
+        $this->returnsMessage = $returnType?->isMessage() === true;
+        $this->returnsReplyUnconverted = $this->returnsMessage || $returnType?->isAnything() === true;
     }
 
     /**
@@ -48,11 +55,9 @@ class Gateway implements NonProxyGateway
             $requestMessage = $this->methodCallToMessageConverter->convert($methodArgumentValues);
         }
 
-        $canReturnValue = $this->returnType?->isVoid() === false;
-
         $previousReplyChannel = $requestMessage->containsKey(MessageHeaders::REPLY_CHANNEL) ? $requestMessage->getHeaderWithName(MessageHeaders::REPLY_CHANNEL) : null;
         $replyContentType = $requestMessage->containsKey(MessageHeaders::REPLY_CONTENT_TYPE) ? MediaType::parseMediaType($requestMessage->getHeaderWithName(MessageHeaders::REPLY_CONTENT_TYPE)) : null;
-        if (! $canReturnValue) {
+        if (! $this->canReturnValue) {
             $requestMessage = $requestMessage
                 ->removeHeader(MessageHeaders::REPLY_CHANNEL);
         }
@@ -61,8 +66,8 @@ class Gateway implements NonProxyGateway
             ->build();
 
         $replyMessage = $this->gatewayInternalProcessor->process($requestMessage);
-        if (! is_null($replyMessage) && $canReturnValue) {
-            if ($replyContentType !== null || ! ($this->returnType?->isAnything() || $this->returnType?->isMessage())) {
+        if (! is_null($replyMessage) && $this->canReturnValue) {
+            if ($replyContentType !== null || ! $this->returnsReplyUnconverted) {
                 $reply = $this->gatewayReplyConverter->convert($replyMessage, $replyContentType);
                 if (! ($reply instanceof Message)) {
                     $replyMessage = $this->messageBuilder->fromMessage($replyMessage)
@@ -75,7 +80,7 @@ class Gateway implements NonProxyGateway
         }
 
         if ($replyMessage) {
-            if ($this->returnType?->isClassOfType(Message::class)) {
+            if ($this->returnsMessage) {
                 if ($previousReplyChannel) {
                     return $this->messageBuilder->fromMessage($replyMessage)
                         ->setReplyChannel($previousReplyChannel)

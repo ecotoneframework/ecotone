@@ -52,7 +52,6 @@ class GatewayPayloadBuilder implements GatewayParameterConverterBuilder
         return new Definition(
             GatewayPayloadConverter::class,
             [
-                $this->parameterName,
                 GatewayPayloadConverter::getParameterTypeDescriptor($interfaceToCall->getParameterWithName($this->parameterName)),
                 Reference::to(MessageBuilder::class),
             ]

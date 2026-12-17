@@ -6,7 +6,8 @@ use Ecotone\Api\ExtensionObject\PollingMetadata;
 use Ecotone\Api\ExtensionObject\ServiceConfiguration;
 use Ecotone\Messaging\Config\BootstrapConfiguration;
 use Ecotone\Messaging\Endpoint\EndpointRunner;
-use Ecotone\Messaging\Endpoint\PollingConsumer\ConsumerCoroutines;
+use Ecotone\Messaging\Endpoint\PollingConsumer\ConsumerCoroutinesGuard;
+use Ecotone\Messaging\Endpoint\PollingConsumer\OpenCoreConsumerCoroutines;
 use Ecotone\Messaging\Handler\InterfaceToCall;
 use Ecotone\Messaging\Handler\InterfaceToCallRegistry;
 use Ecotone\Messaging\Handler\Processor\MethodInvoker\AroundInterceptorBuilder;
@@ -77,7 +78,10 @@ class MessagingContainerBuilder
         }
 
         $pollingMetadata = $this->getPollingConfigurationForPolledEndpoint($endpointId, $withContinuousPolling);
-        ConsumerCoroutines::refuseEndpointWhoseMessagesCannotBeHandledAtOnce(endpointId: $endpointId, coroutines: $pollingMetadata->coroutines, drainsAQueue: $drainsAQueue, streamsConsumed: $streamsConsumed, handlersHandlingOneMessageAtATime: $handlersHandlingOneMessageAtATime);
+        ConsumerCoroutinesGuard::refuseEndpointWhoseMessagesCannotBeHandledAtOnce(endpointId: $endpointId, coroutines: $pollingMetadata->coroutines, drainsAQueue: $drainsAQueue, streamsConsumed: $streamsConsumed, handlersHandlingOneMessageAtATime: $handlersHandlingOneMessageAtATime);
+        if ($pollingMetadata->coroutines > 1 && $this->bootstrapConfiguration->licenceKey === null) {
+            throw OpenCoreConsumerCoroutines::refusalWithoutEnterpriseLicence(endpointId: $endpointId, coroutines: $pollingMetadata->coroutines);
+        }
         $this->registerPollingMetadata($pollingMetadata);
         $this->register($runnerReference, $definition);
         $this->pollingEndpoints[$endpointId] = $endpointId;

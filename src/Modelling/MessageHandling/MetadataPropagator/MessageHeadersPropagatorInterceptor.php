@@ -79,7 +79,9 @@ class MessageHeadersPropagatorInterceptor
 
     public function propagateHeaders(array $headers): array
     {
-        return FrameworkHeaders::propagateContextHeaders($this->getLastHeaders(), $headers);
+        $context = $this->getLastHeaders();
+
+        return $context === [] ? $headers : FrameworkHeaders::propagateContextHeaders($context, $headers);
     }
 
     /**

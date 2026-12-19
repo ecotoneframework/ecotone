@@ -24,6 +24,7 @@ use Ecotone\Dbal\DocumentStore\DbalDocumentStoreModule;
 use Ecotone\Dbal\MultiTenant\Module\MultiTenantConnectionFactoryModule;
 use Ecotone\Dbal\MultiTenant\Pulse\PulseTenancyModule;
 use Ecotone\Dbal\ObjectManager\ObjectManagerModule;
+use Ecotone\Dbal\Pulse\DelayedMessages\PulseDelayedMessagesModule;
 use Ecotone\Dbal\Recoverability\DbalDeadLetterModule;
 use Ecotone\Dbal\Tracing\DbalTracingModule;
 use Ecotone\EventSourcing\Config\EventSourcingModule;
@@ -188,6 +189,7 @@ class ModuleClassList
         DbalBusinessMethodModule::class,
         MultiTenantConnectionFactoryModule::class,
         PulseTenancyModule::class,
+        PulseDelayedMessagesModule::class,
         DatabaseSetupModule::class,
         DbalTracingModule::class,
     ];
